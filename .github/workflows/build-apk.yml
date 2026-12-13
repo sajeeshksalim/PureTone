@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,3 +32,13 @@ jobs:
         with:
           name: PureTone-APK
           path: PureTone.apk
+
+      - name: Publish APK as a release (easy phone download)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: PureTone v1.0.${{ github.run_number }}
+          body: Tap PureTone.apk below to download and install on your phone.
+          files: PureTone.apk
+          make_latest: true
