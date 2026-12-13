@@ -1,0 +1,52 @@
+# PureTone — lossless music player with Android Auto + 10-band EQ
+
+Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or wireless).
+
+## What it does
+- Plays **FLAC, WAV, ALAC, AIFF** (and MP3 / M4A / OGG) from your phone storage or SD card
+- **Android Auto**: browse All songs · Lossless only · Albums · Artists · Folders on the car screen
+- **EQ OFF = pure mode**: audio is passed through byte-for-byte, nothing added or removed
+- **EQ ON**: 10-band equalizer (31 Hz – 16 kHz, ±12 dB) with 64-bit filters and automatic
+  headroom so boosts never distort
+- Presets: Flat, Car Clarity, Bass Boost, Treble Boost, V-Shape, Vocal, Rock, Pop, Classical, Arabic / Indian
+- Two EQ buttons on the Android Auto player screen: **EQ on/off** and **Next preset**
+- Shows the real file quality on the phone, e.g. `FLAC · 24-bit · 96 kHz`
+- Gapless playback, shuffle, repeat, resume where you left off, voice "Play … on PureTone"
+
+## Get the APK — option 1: GitHub (free, no Android Studio)
+1. On github.com, create a new **private** repository, e.g. `PureTone`.
+2. Click **Add file → Upload files**, drag in **everything inside this folder**
+   (including the hidden `.github` folder — on a PC, unzip first and upload the contents), then **Commit**.
+   Tip: if the web uploader skips `.github`, create the file
+   `.github/workflows/build-apk.yml` manually with **Add file → Create new file** and paste its contents.
+3. Open the **Actions** tab. The "Build PureTone APK" job starts by itself (about 5–8 minutes).
+4. When it shows a green tick, open the run and download **PureTone-APK** at the bottom.
+   It's a zip containing `PureTone.apk`.
+
+## Get the APK — option 2: Android Studio
+Open this folder in Android Studio → **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
+The APK is in `app/build/outputs/apk/`.
+
+## Install on the S26 Ultra
+1. Copy `PureTone.apk` to the phone and tap it.
+2. Allow **Install unknown apps** for your Files app / browser when asked.
+3. Open PureTone and tap **Allow** for music access and notifications.
+
+## Make it appear in Android Auto (one-time)
+Android Auto hides apps that were not installed from the Play Store, so:
+1. Phone **Settings → Connected devices → Android Auto**.
+2. Scroll down and tap **Version** about 10 times → confirm to turn on developer settings.
+3. Tap the **⋮** menu (top right) → **Developer settings** → turn on **Unknown sources**.
+4. Back in Android Auto settings → **Customise launcher** → make sure **PureTone** is ticked.
+5. Connect to the car — PureTone appears with your other media apps.
+
+## Best quality checklist
+- Use FLAC / WAV files (16-bit / 44.1 kHz CD quality is all a car can use).
+- Phone: Settings → Sounds and vibration → Sound quality and effects → **Dolby Atmos off, Equalizer off, Adapt Sound off**.
+- Phone media volume at **maximum**, control loudness with the car's knob.
+- Use only one EQ at a time: if PureTone EQ is ON, set the car's Bass / Mid / Treble to 0.
+  For the absolute purest sound: PureTone EQ OFF and car tone controls at 0.
+
+## Updating later
+The app is signed with the fixed key in `app/puretone.keystore`, so new versions install
+over the old one without losing settings. Keep the repository private.

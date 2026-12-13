@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Five EQ bars inside the adaptive-icon safe zone (108dp canvas, 66dp safe area) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#5EEAD4" android:pathData="M33,52h6v20h-6z" />
+    <path android:fillColor="#67E8F9" android:pathData="M43,40h6v32h-6z" />
+    <path android:fillColor="#A5B4FC" android:pathData="M53,32h6v40h-6z" />
+    <path android:fillColor="#C4B5FD" android:pathData="M63,44h6v28h-6z" />
+    <path android:fillColor="#F0ABFC" android:pathData="M73,56h6v16h-6z" />
+</vector>
