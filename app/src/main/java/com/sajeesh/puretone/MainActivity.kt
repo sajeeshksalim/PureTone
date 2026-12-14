@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sajeesh.puretone.eq.EqStore
 import com.sajeesh.puretone.library.MusicLibrary
+import com.sajeesh.puretone.ui.CarScreen
 import com.sajeesh.puretone.ui.EqualizerScreen
 import com.sajeesh.puretone.ui.LibraryScreen
 import com.sajeesh.puretone.ui.NowPlayingScreen
@@ -80,6 +82,7 @@ private enum class Screen(val label: String, val icon: ImageVector) {
     Library("Library", Icons.Filled.LibraryMusic),
     Playing("Playing", Icons.Filled.PlayCircle),
     Eq("Equalizer", Icons.Filled.GraphicEq),
+    Car("Car", Icons.Filled.DirectionsCar),
 }
 
 @Composable
@@ -124,6 +127,7 @@ private fun AppShell() {
                 )
                 Screen.Playing -> NowPlayingScreen(player, onOpenEq = { screen = Screen.Eq })
                 Screen.Eq -> EqualizerScreen()
+                Screen.Car -> CarScreen()
             }
         }
 
@@ -153,7 +157,7 @@ private fun AppShell() {
                         Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .clickable { screen = s }
-                            .padding(horizontal = 18.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(s.icon, s.label, tint = if (selected) Pt.Teal else Pt.TextDim)

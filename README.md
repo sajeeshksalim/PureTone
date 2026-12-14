@@ -12,6 +12,8 @@ Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or
 - Two EQ buttons on the Android Auto player screen: **EQ on/off** and **Next preset**
 - Shows the real file quality on the phone, e.g. `FLAC · 24-bit · 96 kHz`
 - Gapless playback, shuffle, repeat, resume where you left off, voice "Play … on PureTone"
+- **Car welcome dua**: when Android Auto connects, plays *Subhanalladhi sakhkhara lana hadha…*
+  through the car speakers (your own recitation file, or the phone's Arabic voice)
 
 ## Get the APK — option 1: GitHub (free, no Android Studio)
 1. On github.com, create a new **private** repository, e.g. `PureTone`.
@@ -39,6 +41,14 @@ Android Auto hides apps that were not installed from the Play Store, so:
 3. Tap the **⋮** menu (top right) → **Developer settings** → turn on **Unknown sources**.
 4. Back in Android Auto settings → **Customise launcher** → make sure **PureTone** is ticked.
 5. Connect to the car — PureTone appears with your other media apps.
+
+## Car welcome dua (one-time setup)
+1. Open PureTone → **Car** tab → turn on the switch, tap **Allow** for *Nearby devices*.
+2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
+3. Optional: **Choose audio file** and pick an MP3 of the dua recited by your favourite qari.
+   Without a file, the phone's Arabic text-to-speech voice reads it.
+4. Tap **Play now (test)** to hear it. In the car it plays about 3 seconds after Android Auto opens,
+   once per trip (not again if the car reconnects within 10 minutes).
 
 ## Best quality checklist
 - Use FLAC / WAV files (16-bit / 44.1 kHz CD quality is all a car can use).

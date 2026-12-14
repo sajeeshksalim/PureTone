@@ -1,0 +1,146 @@
+package com.sajeesh.puretone.welcome
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+
+/**
+ * Plays the welcome dua: the user's chosen audio file, or, if none is chosen,
+ * the phone's Arabic text-to-speech voice. Music that is already playing pauses
+ * for a moment and then carries on (transient audio focus).
+ * Call from the main thread.
+ */
+object WelcomePlayer {
+
+    const val DUA_ARABIC =
+        "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ"
+    const val DUA_LATIN =
+        "Subhanalladhi sakhkhara lana hadha wa ma kunna lahu muqrinin, wa inna ila Rabbina lamunqalibun"
+    const val DUA_MEANING =
+        "Glory be to the One who has placed this at our service, for we could never have done it ourselves. " +
+            "And to our Lord we will surely return."
+
+    private val main = Handler(Looper.getMainLooper())
+    private var mediaPlayer: MediaPlayer? = null
+    private var tts: TextToSpeech? = null
+    private var focus: AudioFocusRequest? = null
+    private var audioManager: AudioManager? = null
+    private var onFinished: ((String?) -> Unit)? = null
+
+    private val attributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    val isPlaying: Boolean get() = mediaPlayer != null || tts != null
+
+    /** [onDone] receives null when it played, or a short message if it could not play. */
+    fun play(context: Context, onDone: (String?) -> Unit = {}) {
+        stop()
+        val app = context.applicationContext
+        WelcomeStore.init(app)
+        onFinished = onDone
+
+        val am = app.getSystemService(AudioManager::class.java)
+        audioManager = am
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener { }
+            .build()
+        focus = request
+        am?.requestAudioFocus(request)
+
+        val uri = WelcomeStore.state.value.audioUri
+        if (uri != null && playFile(app, Uri.parse(uri))) return
+        speak(app)
+    }
+
+    fun stop() {
+        onFinished = null
+        release()
+    }
+
+    private fun playFile(context: Context, uri: Uri): Boolean = try {
+        val mp = MediaPlayer()
+        mediaPlayer = mp
+        mp.setAudioAttributes(attributes)
+        mp.setDataSource(context, uri)
+        mp.setOnPreparedListener { it.start() }
+        mp.setOnCompletionListener { finish(null) }
+        mp.setOnErrorListener { _, _, _ ->
+            finish("Couldn't play the chosen audio file. Please choose it again.")
+            true
+        }
+        mp.prepareAsync()
+        true
+    } catch (e: Exception) {
+        mediaPlayer?.release()
+        mediaPlayer = null
+        false // fall back to the Arabic voice
+    }
+
+    private fun speak(context: Context) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            // Posted, so `engine` and `tts` are always assigned by the time this runs.
+            main.post { onTtsReady(engine, status) }
+        }
+        tts = engine
+    }
+
+    private fun onTtsReady(t: TextToSpeech?, status: Int) {
+        if (t == null || tts !== t) return // stopped meanwhile
+        if (status != TextToSpeech.SUCCESS) {
+            finish("Text-to-speech isn't available on this phone. Choose an audio file instead.")
+            return
+        }
+        val lang = t.setLanguage(Locale.forLanguageTag("ar"))
+        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+            finish("No Arabic voice is installed on this phone. Choose an audio file instead.")
+            return
+        }
+        t.setAudioAttributes(attributes)
+        t.setSpeechRate(0.85f)
+        t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                main.post { if (tts === t) finish(null) }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                main.post { if (tts === t) finish("Couldn't speak the dua.") }
+            }
+        })
+        t.speak(DUA_ARABIC, TextToSpeech.QUEUE_FLUSH, null, "welcome")
+    }
+
+    private fun finish(error: String?) {
+        val callback = onFinished
+        onFinished = null
+        release()
+        callback?.invoke(error)
+    }
+
+    private fun release() {
+        mediaPlayer?.let { mp ->
+            try { mp.stop() } catch (_: Exception) { }
+            mp.release()
+        }
+        mediaPlayer = null
+        tts?.let { t ->
+            t.stop()
+            t.shutdown()
+        }
+        tts = null
+        focus?.let { audioManager?.abandonAudioFocusRequest(it) }
+        focus = null
+    }
+}
