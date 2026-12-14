@@ -54,12 +54,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.sajeesh.puretone.welcome.WelcomePlayer
+import com.sajeesh.puretone.welcome.WelcomeService
 import com.sajeesh.puretone.welcome.WelcomeStore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun CarScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val welcome by WelcomeStore.state.collectAsState()
+    val timing by WelcomeStore.timing.collectAsState()
+    val events by WelcomeStore.log.collectAsState()
 
     var bluetoothOk by remember { mutableStateOf(hasBluetoothPermission(context)) }
     var backgroundOk by remember { mutableStateOf(isIgnoringBatteryOptimisation(context)) }
@@ -176,18 +182,6 @@ fun CarScreen(modifier: Modifier = Modifier) {
                     PillButton("Use phone voice") { WelcomeStore.setAudio(null, null) }
                 }
             }
-            PillButton(if (testing) "Stop" else "▶  Play now (test)", primary = !testing) {
-                if (testing) {
-                    WelcomePlayer.stop()
-                    testing = false
-                } else {
-                    testing = true
-                    WelcomePlayer.play(context) { error ->
-                        testing = false
-                        if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
         }
 
         // One-time setup checklist
@@ -208,6 +202,87 @@ fun CarScreen(modifier: Modifier = Modifier) {
                 detail = "Lets PureTone wake up by itself when you start the car.",
                 onFix = { askBackground() },
             )
+        }
+
+        // Test
+        Column(
+            Modifier.fillMaxWidth().glass().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Test", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+
+            Text("1 · Hear the dua on the phone", color = Pt.Text, fontSize = 14.sp)
+            PillButton(if (testing) "■  Stop" else "▶  Play on phone", primary = !testing) {
+                if (testing) {
+                    WelcomePlayer.stop()
+                    testing = false
+                } else {
+                    testing = true
+                    WelcomePlayer.play(context) { error ->
+                        testing = false
+                        if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+
+            Text("2 · Test in the car", color = Pt.Text, fontSize = 14.sp)
+            Text(
+                "Sitting in the car with Android Auto on? Tap this: the dua plays through the car speakers " +
+                    "in about 3 seconds. Not connected yet? Tap it, then connect within 2 minutes.",
+                color = Pt.TextDim, fontSize = 12.sp
+            )
+            PillButton("🚗  Test in car now") {
+                val ok = WelcomeService.start(context, test = true)
+                WelcomeStore.log(if (ok) "Test started — waiting for Android Auto…" else "Test couldn't start")
+                Toast.makeText(
+                    context,
+                    if (ok) "Waiting for Android Auto… the dua plays when it's connected" else "Couldn't start the test",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            Text("3 · Test the real start-up", color = Pt.Text, fontSize = 14.sp)
+            Text(
+                "Tap this, then switch the car off and on (or reconnect the phone). " +
+                    "It should play by itself, exactly like a normal trip.",
+                color = Pt.TextDim, fontSize = 12.sp
+            )
+            PillButton("↺  Play at next car start") { WelcomeStore.resetTimer() }
+
+            Spacer(Modifier.height(2.dp))
+            StatusLine("Next car start", nextPlayText(timing.nextPlayAt))
+            StatusLine("Last played", timing.lastPlayed.takeIf { it > 0 }?.let(::formatTime) ?: "Never")
+            StatusLine("Car last switched off", timing.lastDisconnected.takeIf { it > 0 }?.let(::formatTime) ?: "—")
+        }
+
+        // Activity log
+        Column(
+            Modifier.fillMaxWidth().glass().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("What happened", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                if (events.isNotEmpty()) {
+                    Text(
+                        "Clear", color = Pt.TextDim, fontSize = 13.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { WelcomeStore.clearLog() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            if (events.isEmpty()) {
+                Text(
+                    "Nothing yet. After your next drive, check here to see each step: car connected, " +
+                        "Android Auto connected, dua played.",
+                    color = Pt.TextDim, fontSize = 13.sp
+                )
+            }
+            events.forEach { e ->
+                Row {
+                    Text(formatTime(e.time), color = Pt.Teal, fontSize = 12.sp, modifier = Modifier.width(96.dp))
+                    Text(e.text, color = Pt.TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                }
+            }
         }
 
         // Info
@@ -247,6 +322,20 @@ private fun SetupRow(done: Boolean, title: String, detail: String, onFix: () -> 
         }
     }
 }
+
+@Composable
+private fun StatusLine(label: String, value: String) {
+    Row {
+        Text(label, color = Pt.TextDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(value, color = Pt.Text, fontSize = 13.sp)
+    }
+}
+
+private fun formatTime(time: Long): String =
+    SimpleDateFormat("d MMM, h:mm a", Locale.ENGLISH).format(Date(time))
+
+private fun nextPlayText(nextPlayAt: Long): String =
+    if (nextPlayAt <= System.currentTimeMillis()) "Will play ✓" else "Quiet until ${formatTime(nextPlayAt)}"
 
 @Composable
 private fun PillButton(text: String, primary: Boolean = false, onClick: () -> Unit) {

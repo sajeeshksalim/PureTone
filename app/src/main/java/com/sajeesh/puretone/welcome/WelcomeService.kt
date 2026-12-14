@@ -35,17 +35,24 @@ class WelcomeService : Service() {
         private const val MAX_PLAY_MS = 4 * 60_000L // room for the full airline-style travel dua
 
         private const val EXTRA_ADDRESS = "device_address"
+        private const val EXTRA_TEST = "test"
 
-        fun start(context: Context, deviceAddress: String? = null) {
+        /**
+         * [test] = started from the Test button: plays even within the 5 hours and
+         * doesn't count as a trip. Returns false if Android refused to start it.
+         */
+        fun start(context: Context, deviceAddress: String? = null, test: Boolean = false): Boolean =
             try {
                 val intent = Intent(context, WelcomeService::class.java)
                     .putExtra(EXTRA_ADDRESS, deviceAddress)
+                    .putExtra(EXTRA_TEST, test)
                 ContextCompat.startForegroundService(context, intent)
+                true
             } catch (e: Exception) {
                 // Usually: battery optimisation is still on for PureTone.
                 Log.w(TAG, "Could not start welcome service", e)
+                false
             }
-        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -53,10 +60,12 @@ class WelcomeService : Service() {
     private var started = false
     private var triggered = false
     private var deviceAddress: String? = null
+    private var test = false
 
     private val carObserver = Observer<Int> { type ->
         if (type == CarConnection.CONNECTION_TYPE_PROJECTION && !triggered) {
             triggered = true
+            WelcomeStore.log("Android Auto connected")
             handler.removeCallbacksAndMessages(null)
             handler.postDelayed({ playWelcome() }, SETTLE_DELAY_MS)
             handler.postDelayed({ stopSelf() }, SETTLE_DELAY_MS + MAX_PLAY_MS)
@@ -84,23 +93,31 @@ class WelcomeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_ADDRESS)?.let { deviceAddress = it }
+        if (intent?.getBooleanExtra(EXTRA_TEST, false) == true) test = true
         if (!started) {
             started = true
             val live = CarConnection(this).type
             carType = live
             live.observeForever(carObserver)
-            handler.postDelayed({ stopSelf() }, WAIT_FOR_ANDROID_AUTO_MS)
+            handler.postDelayed({
+                WelcomeStore.log("Android Auto didn't open within 2 minutes — stopped waiting")
+                stopSelf()
+            }, WAIT_FOR_ANDROID_AUTO_MS)
         }
         return START_NOT_STICKY
     }
 
     private fun playWelcome() {
-        if (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough()) {
+        if (!test && (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough())) {
             stopSelf()
             return
         }
-        WelcomeStore.markPlayed(deviceAddress)
-        WelcomePlayer.play(this) { stopSelf() }
+        if (!test) WelcomeStore.markPlayed(deviceAddress)
+        WelcomeStore.log(if (test) "Test: playing the dua in the car" else "Playing the dua")
+        WelcomePlayer.play(this) { error ->
+            WelcomeStore.log(error?.let { "Problem: $it" } ?: "Dua finished ✓")
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {

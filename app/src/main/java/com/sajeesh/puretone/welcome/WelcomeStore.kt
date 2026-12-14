@@ -13,6 +13,14 @@ data class WelcomeState(
     val audioName: String? = null,
 )
 
+data class WelcomeEvent(val time: Long, val text: String)
+
+data class WelcomeTiming(val lastPlayed: Long = 0L, val lastDisconnected: Long = 0L) {
+    /** When the dua may play again (0 = at the next car start). */
+    val nextPlayAt: Long
+        get() = if (lastPlayed == 0L) 0L else maxOf(lastPlayed, lastDisconnected) + WelcomeStore.IDLE_RESET_MS
+}
+
 /** Settings for the "welcome dua when Android Auto connects" feature. */
 object WelcomeStore {
 
@@ -22,6 +30,13 @@ object WelcomeStore {
     private const val PREFS = "welcome_prefs"
     private val _state = MutableStateFlow(WelcomeState())
     val state: StateFlow<WelcomeState> = _state.asStateFlow()
+
+    private val _timing = MutableStateFlow(WelcomeTiming())
+    val timing: StateFlow<WelcomeTiming> = _timing.asStateFlow()
+
+    /** Recent events (newest first), shown in the app so you can see what happened in the car. */
+    private val _log = MutableStateFlow<List<WelcomeEvent>>(emptyList())
+    val log: StateFlow<List<WelcomeEvent>> = _log.asStateFlow()
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -36,8 +51,36 @@ object WelcomeStore {
                 audioUri = p.getString("audioUri", null),
                 audioName = p.getString("audioName", null),
             )
+            _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
+            _log.value = p.getString("log", null)
+                ?.lines()
+                ?.mapNotNull { line ->
+                    val cut = line.indexOf('|')
+                    val t = if (cut > 0) line.substring(0, cut).toLongOrNull() else null
+                    if (t == null) null else WelcomeEvent(t, line.substring(cut + 1))
+                }
+                ?: emptyList()
             prefs = p
         }
+    }
+
+    @Synchronized
+    fun log(text: String) {
+        val list = (listOf(WelcomeEvent(System.currentTimeMillis(), text.replace('\n', ' '))) + _log.value).take(25)
+        _log.value = list
+        prefs?.edit()?.putString("log", list.joinToString("\n") { "${it.time}|${it.text}" })?.apply()
+    }
+
+    fun clearLog() {
+        _log.value = emptyList()
+        prefs?.edit()?.remove("log")?.apply()
+    }
+
+    /** Forget the last trip, so the dua plays at the very next car start. */
+    fun resetTimer() {
+        prefs?.edit()?.remove("lastPlayed")?.remove("lastDisconnected")?.apply()
+        _timing.value = WelcomeTiming()
+        log("Timer reset: the dua will play at the next car start")
     }
 
     private fun save(newState: WelcomeState) {
@@ -60,25 +103,24 @@ object WelcomeStore {
      * True if the dua should play now: never played before, or the car has been
      * idle (disconnected) for 5 hours or more since the last trip.
      */
-    fun idleLongEnough(): Boolean {
-        val p = prefs ?: return true
-        val lastPlayed = p.getLong("lastPlayed", 0L)
-        if (lastPlayed == 0L) return true
-        val lastSeen = maxOf(lastPlayed, p.getLong("lastDisconnected", 0L))
-        return System.currentTimeMillis() - lastSeen >= IDLE_RESET_MS
-    }
+    fun idleLongEnough(): Boolean = System.currentTimeMillis() >= _timing.value.nextPlayAt
 
     fun markPlayed(deviceAddress: String?) {
+        val now = System.currentTimeMillis()
+        _timing.value = _timing.value.copy(lastPlayed = now)
         val e = prefs?.edit() ?: return
-        e.putLong("lastPlayed", System.currentTimeMillis())
+        e.putLong("lastPlayed", now)
         if (deviceAddress != null) e.putString("carAddress", deviceAddress)
         e.apply()
     }
 
     /** Called when a Bluetooth device disconnects: the car's "engine off" time. */
-    fun markDisconnected(deviceAddress: String?) {
+    fun markDisconnected(deviceAddress: String?): Boolean {
         val car = carAddress
-        if (car != null && deviceAddress != null && car != deviceAddress) return // not the car
-        prefs?.edit()?.putLong("lastDisconnected", System.currentTimeMillis())?.apply()
+        if (car != null && deviceAddress != null && car != deviceAddress) return false // not the car
+        val now = System.currentTimeMillis()
+        _timing.value = _timing.value.copy(lastDisconnected = now)
+        prefs?.edit()?.putLong("lastDisconnected", now)?.apply()
+        return true
     }
 }

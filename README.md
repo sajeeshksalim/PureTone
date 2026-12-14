@@ -47,7 +47,10 @@ Android Auto hides apps that were not installed from the Play Store, so:
 2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
 3. Optional: **Choose audio file** and pick an MP3 of the dua, e.g. the Saudia / flynas take-off recording.
    Without a file, the phone's Arabic text-to-speech voice reads it.
-4. Tap **Play now (test)** to hear it. In the car it plays about 3 seconds after Android Auto opens,
+4. **Test** section: *Play on phone* (hear it now), *Test in car now* (plays through the car
+   speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
+   next start-up plays it by itself). *What happened* shows each step from your last drives.
+5. In the car it plays In the car it plays about 3 seconds after Android Auto opens,
    then again only after the car has been off for more than 5 hours (short stops stay quiet).
 
 ## Best quality checklist

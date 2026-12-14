@@ -20,15 +20,27 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         val device = IntentCompat.getParcelableExtra(
             intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java
         )
-        if (device != null && !couldBeCar(device)) return
+        val connected = intent.action == BluetoothDevice.ACTION_ACL_CONNECTED
+        if (!connected && intent.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
+        if (!WelcomeStore.state.value.enabled) return
+
+        if (device != null && !couldBeCar(device)) {
+            if (connected) WelcomeStore.log("Ignored a Bluetooth device that isn't a car (earbuds, watch…)")
+            return
+        }
         val address = device?.let { addressOf(it) }
 
-        when (intent.action) {
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> WelcomeStore.markDisconnected(address)
-            BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                if (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough()) return
-                WelcomeService.start(context, address)
-            }
+        if (!connected) {
+            if (WelcomeStore.markDisconnected(address)) WelcomeStore.log("Car switched off (Bluetooth disconnected)")
+            return
+        }
+        if (!WelcomeStore.idleLongEnough()) {
+            WelcomeStore.log("Car connected — it was off less than 5 hours, so staying quiet")
+            return
+        }
+        WelcomeStore.log("Car connected — waiting for Android Auto…")
+        if (!WelcomeService.start(context, address)) {
+            WelcomeStore.log("Couldn't start in the background — set PureTone's Battery to Unrestricted")
         }
     }
 
