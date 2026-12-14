@@ -9,21 +9,32 @@ import android.content.Intent
 import androidx.core.content.IntentCompat
 
 /**
- * Wakes PureTone when a Bluetooth device connects. If it could be a car,
- * WelcomeService waits for Android Auto and plays the welcome dua.
+ * Wakes PureTone when a Bluetooth device connects. If it could be a car and the car
+ * has been off for 5+ hours, WelcomeService waits for Android Auto and plays the dua.
+ * Disconnects are recorded as the car's "engine off" time.
  */
 class CarBluetoothReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
         WelcomeStore.init(context)
-        if (!WelcomeStore.state.value.enabled || !WelcomeStore.cooldownOver()) return
         val device = IntentCompat.getParcelableExtra(
             intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java
         )
         if (device != null && !couldBeCar(device)) return
-        WelcomeService.start(context)
+        val address = device?.let { addressOf(it) }
+
+        when (intent.action) {
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> WelcomeStore.markDisconnected(address)
+            BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                if (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough()) return
+                WelcomeService.start(context, address)
+            }
+        }
     }
+
+    @SuppressLint("MissingPermission")
+    private fun addressOf(device: BluetoothDevice): String? =
+        try { device.address } catch (e: SecurityException) { null }
 
     /** Skip devices that are clearly not a car: earbuds, watches, speakers, laptops… */
     @SuppressLint("MissingPermission")

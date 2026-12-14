@@ -34,9 +34,13 @@ class WelcomeService : Service() {
         private const val SETTLE_DELAY_MS = 3_000L
         private const val MAX_PLAY_MS = 90_000L
 
-        fun start(context: Context) {
+        private const val EXTRA_ADDRESS = "device_address"
+
+        fun start(context: Context, deviceAddress: String? = null) {
             try {
-                ContextCompat.startForegroundService(context, Intent(context, WelcomeService::class.java))
+                val intent = Intent(context, WelcomeService::class.java)
+                    .putExtra(EXTRA_ADDRESS, deviceAddress)
+                ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
                 // Usually: battery optimisation is still on for PureTone.
                 Log.w(TAG, "Could not start welcome service", e)
@@ -48,6 +52,7 @@ class WelcomeService : Service() {
     private var carType: LiveData<Int>? = null
     private var started = false
     private var triggered = false
+    private var deviceAddress: String? = null
 
     private val carObserver = Observer<Int> { type ->
         if (type == CarConnection.CONNECTION_TYPE_PROJECTION && !triggered) {
@@ -78,6 +83,7 @@ class WelcomeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra(EXTRA_ADDRESS)?.let { deviceAddress = it }
         if (!started) {
             started = true
             val live = CarConnection(this).type
@@ -89,11 +95,11 @@ class WelcomeService : Service() {
     }
 
     private fun playWelcome() {
-        if (!WelcomeStore.state.value.enabled || !WelcomeStore.cooldownOver()) {
+        if (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough()) {
             stopSelf()
             return
         }
-        WelcomeStore.markPlayed()
+        WelcomeStore.markPlayed(deviceAddress)
         WelcomePlayer.play(this) { stopSelf() }
     }
 

@@ -219,7 +219,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
                 color = Pt.TextDim, fontSize = 13.sp
             )
             Text(
-                "It plays once per trip: if the car reconnects within 10 minutes, it stays quiet.",
+                "It plays at the start of a trip. After that, it plays again only when the car has been off for more than 5 hours, so short stops stay quiet.",
                 color = Pt.TextDim, fontSize = 13.sp
             )
         }

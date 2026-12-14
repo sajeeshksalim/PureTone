@@ -48,7 +48,7 @@ Android Auto hides apps that were not installed from the Play Store, so:
 3. Optional: **Choose audio file** and pick an MP3 of the dua recited by your favourite qari.
    Without a file, the phone's Arabic text-to-speech voice reads it.
 4. Tap **Play now (test)** to hear it. In the car it plays about 3 seconds after Android Auto opens,
-   once per trip (not again if the car reconnects within 10 minutes).
+   then again only after the car has been off for more than 5 hours (short stops stay quiet).
 
 ## Best quality checklist
 - Use FLAC / WAV files (16-bit / 44.1 kHz CD quality is all a car can use).
