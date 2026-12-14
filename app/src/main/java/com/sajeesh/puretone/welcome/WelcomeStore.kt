@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class WelcomeState(
     val enabled: Boolean = false,
+    /** What to play: the built-in airline recording, the phone's voice, or the user's own file. */
+    val source: String = WelcomeStore.SOURCE_AIRLINE,
     /** Audio file the user picked (content:// URI). Null = use the phone's Arabic voice. */
     val audioUri: String? = null,
     val audioName: String? = null,
@@ -27,6 +29,10 @@ data class WelcomeTiming(val lastPlayed: Long = 0L, val lastDisconnected: Long =
 
 /** Settings for the "welcome dua when Android Auto connects" feature. */
 object WelcomeStore {
+
+    const val SOURCE_AIRLINE = "airline"
+    const val SOURCE_VOICE = "voice"
+    const val SOURCE_FILE = "file"
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
     const val IDLE_RESET_MS = 5 * 60 * 60 * 1000L
@@ -52,6 +58,7 @@ object WelcomeStore {
             val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             _state.value = WelcomeState(
                 enabled = p.getBoolean("enabled", false),
+                source = p.getString("source", SOURCE_AIRLINE) ?: SOURCE_AIRLINE,
                 audioUri = p.getString("audioUri", null),
                 audioName = p.getString("audioName", null),
                 voiceName = p.getString("voiceName", null),
@@ -93,6 +100,7 @@ object WelcomeStore {
         _state.value = newState
         prefs?.edit()
             ?.putBoolean("enabled", newState.enabled)
+            ?.putString("source", newState.source)
             ?.putString("audioUri", newState.audioUri)
             ?.putString("audioName", newState.audioName)
             ?.putString("voiceName", newState.voiceName)
@@ -106,7 +114,16 @@ object WelcomeStore {
 
     fun setAirlineIntro(on: Boolean) = save(_state.value.copy(airlineIntro = on))
 
-    fun setAudio(uri: String?, name: String?) = save(_state.value.copy(audioUri = uri, audioName = name))
+    fun setSource(source: String) = save(_state.value.copy(source = source))
+
+    /** A chosen file also becomes the sound to play. */
+    fun setAudio(uri: String?, name: String?) = save(
+        _state.value.copy(
+            audioUri = uri,
+            audioName = name,
+            source = if (uri != null) SOURCE_FILE else SOURCE_AIRLINE,
+        )
+    )
 
     /** The car's Bluetooth address, remembered the first time the dua plays in it. */
     val carAddress: String? get() = prefs?.getString("carAddress", null)

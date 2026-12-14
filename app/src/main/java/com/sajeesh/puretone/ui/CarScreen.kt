@@ -184,20 +184,36 @@ fun CarScreen(modifier: Modifier = Modifier) {
         ) {
             Text("Sound", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(
-                welcome.audioName?.let { "Your recording: $it" }
-                    ?: "Phone's Arabic voice (choose a recitation file for a nicer sound)",
+                when (welcome.source) {
+                    WelcomeStore.SOURCE_VOICE -> "Phone's Arabic voice, airline style"
+                    WelcomeStore.SOURCE_FILE -> "Your file: ${welcome.audioName ?: "chosen audio"}"
+                    else -> "Saudi airline travel dua recording (built in)"
+                },
                 color = Pt.TextDim, fontSize = 13.sp
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton("Choose audio file", primary = welcome.audioUri == null) {
-                    pickLauncher.launch(arrayOf("audio/*"))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PillButton("✈  Airline recording", primary = welcome.source == WelcomeStore.SOURCE_AIRLINE) {
+                    WelcomeStore.setSource(WelcomeStore.SOURCE_AIRLINE); preview()
                 }
-                if (welcome.audioUri != null) {
-                    PillButton("Use phone voice") { WelcomeStore.setAudio(null, null) }
+                PillButton("Phone voice", primary = welcome.source == WelcomeStore.SOURCE_VOICE) {
+                    WelcomeStore.setSource(WelcomeStore.SOURCE_VOICE)
+                }
+                PillButton(
+                    if (welcome.audioUri == null) "Choose a file…" else "Your file",
+                    primary = welcome.source == WelcomeStore.SOURCE_FILE,
+                ) {
+                    if (welcome.audioUri == null) pickLauncher.launch(arrayOf("audio/*"))
+                    else WelcomeStore.setSource(WelcomeStore.SOURCE_FILE)
+                }
+                if (welcome.source == WelcomeStore.SOURCE_FILE) {
+                    PillButton("Change file") { pickLauncher.launch(arrayOf("audio/*")) }
                 }
             }
 
-            if (welcome.audioUri == null) {
+            if (welcome.source == WelcomeStore.SOURCE_VOICE) {
                 Spacer(Modifier.height(4.dp))
                 Text("Phone voice — airline style", color = Pt.Text, fontSize = 14.sp)
                 Text(

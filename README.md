@@ -45,8 +45,8 @@ Android Auto hides apps that were not installed from the Play Store, so:
 ## Car welcome dua (one-time setup)
 1. Open PureTone → **Car** tab → turn on the switch, tap **Allow** for *Nearby devices*.
 2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
-3. Optional: **Choose audio file** and pick an MP3 of the dua, e.g. the Saudia / flynas take-off recording.
-   Without a file, the phone's Arabic text-to-speech voice reads it.
+3. Sound: the **Airline recording** (Saudi airline travel dua, built in) plays by default.
+   You can also pick **Phone voice** (Arabic text-to-speech, airline style) or **Choose a file…**.
 4. **Test** section: *Play on phone* (hear it now), *Test in car now* (plays through the car
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.

@@ -11,11 +11,12 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import com.sajeesh.puretone.R
 import java.util.Locale
 
 /**
- * Plays the welcome dua: the user's chosen audio file, or, if none is chosen,
- * the phone's Arabic text-to-speech voice. Music that is already playing pauses
+ * Plays the welcome dua: the built-in airline recording (default), the user's
+ * own audio file, or the phone's Arabic text-to-speech voice. Music that is already playing pauses
  * for a moment and then carries on (transient audio focus).
  * Call from the main thread.
  */
@@ -107,10 +108,19 @@ object WelcomePlayer {
         focus = request
         am?.requestAudioFocus(request)
 
-        val uri = WelcomeStore.state.value.audioUri
-        if (uri != null && playFile(app, Uri.parse(uri))) return
+        val st = WelcomeStore.state.value
+        if (st.source == WelcomeStore.SOURCE_VOICE) {
+            speak(app)
+            return
+        }
+        if (st.source == WelcomeStore.SOURCE_FILE && st.audioUri != null && playFile(app, Uri.parse(st.audioUri))) return
+        if (playFile(app, airlineRecording(app))) return
         speak(app)
     }
+
+    /** The Saudi airline travel-dua recording built into the app (res/raw/dua_safar.m4a). */
+    private fun airlineRecording(context: Context): Uri =
+        Uri.parse("android.resource://${context.packageName}/${R.raw.dua_safar}")
 
     fun stop() {
         onFinished = null
