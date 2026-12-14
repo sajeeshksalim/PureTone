@@ -32,7 +32,7 @@ class WelcomeService : Service() {
         private const val WAIT_FOR_ANDROID_AUTO_MS = 2 * 60 * 1000L
         /** Give Android Auto a moment to take over the car speakers. */
         private const val SETTLE_DELAY_MS = 3_000L
-        private const val MAX_PLAY_MS = 90_000L
+        private const val MAX_PLAY_MS = 4 * 60_000L // room for the full airline-style travel dua
 
         private const val EXTRA_ADDRESS = "device_address"
 
