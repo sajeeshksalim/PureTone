@@ -20,13 +20,29 @@ import java.util.Locale
  */
 object WelcomePlayer {
 
+    /** The full travel dua (dua al-safar), as recited on Saudi flights before take-off. */
     const val DUA_ARABIC =
-        "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ"
+        "اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ. " +
+            "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ. " +
+            "اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَذَا الْبِرَّ وَالتَّقْوَى، وَمِنَ الْعَمَلِ مَا تَرْضَى. " +
+            "اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَذَا وَاطْوِ عَنَّا بُعْدَهُ. " +
+            "اللَّهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ، وَالْخَلِيفَةُ فِي الْأَهْلِ. " +
+            "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ، وَكَآبَةِ الْمَنْظَرِ، وَسُوءِ الْمُنْقَلَبِ فِي الْمَالِ وَالْأَهْلِ."
     const val DUA_LATIN =
-        "Subhanalladhi sakhkhara lana hadha wa ma kunna lahu muqrinin, wa inna ila Rabbina lamunqalibun"
+        "Allahu akbar, Allahu akbar, Allahu akbar. " +
+            "Subhanalladhi sakhkhara lana hadha wa ma kunna lahu muqrinin, wa inna ila Rabbina lamunqalibun. " +
+            "Allahumma inna nas'aluka fi safarina hadha al-birra wat-taqwa, wa minal-'amali ma tarda. " +
+            "Allahumma hawwin 'alayna safarana hadha watwi 'anna bu'dah. " +
+            "Allahumma antas-sahibu fis-safar, wal-khalifatu fil-ahl. " +
+            "Allahumma inni a'udhu bika min wa'tha'is-safar, wa ka'abatil-manzar, wa su'il-munqalabi fil-mali wal-ahl."
     const val DUA_MEANING =
-        "Glory be to the One who has placed this at our service, for we could never have done it ourselves. " +
-            "And to our Lord we will surely return."
+        "Allah is the Greatest (three times). Glory be to the One who has placed this at our service, " +
+            "for we could never have done it ourselves, and to our Lord we will surely return. " +
+            "O Allah, on this journey we ask You for goodness and mindfulness of You, and for deeds that please You. " +
+            "O Allah, make this journey easy for us and shorten its distance. " +
+            "O Allah, You are our Companion on the journey and the Guardian of our family. " +
+            "O Allah, I seek Your protection from the hardships of travel, from distressing sights, " +
+            "and from returning to find harm in our wealth or family."
 
     private val main = Handler(Looper.getMainLooper())
     private var mediaPlayer: MediaPlayer? = null
