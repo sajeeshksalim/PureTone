@@ -11,6 +11,10 @@ data class WelcomeState(
     /** Audio file the user picked (content:// URI). Null = use the phone's Arabic voice. */
     val audioUri: String? = null,
     val audioName: String? = null,
+    /** Phone text-to-speech voice to use (null = pick a male Arabic voice automatically). */
+    val voiceName: String? = null,
+    /** Say "Ladies and gentlemen, we will now listen to the travel dua" first, like on the plane. */
+    val airlineIntro: Boolean = true,
 )
 
 data class WelcomeEvent(val time: Long, val text: String)
@@ -50,6 +54,8 @@ object WelcomeStore {
                 enabled = p.getBoolean("enabled", false),
                 audioUri = p.getString("audioUri", null),
                 audioName = p.getString("audioName", null),
+                voiceName = p.getString("voiceName", null),
+                airlineIntro = p.getBoolean("airlineIntro", true),
             )
             _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
             _log.value = p.getString("log", null)
@@ -89,10 +95,16 @@ object WelcomeStore {
             ?.putBoolean("enabled", newState.enabled)
             ?.putString("audioUri", newState.audioUri)
             ?.putString("audioName", newState.audioName)
+            ?.putString("voiceName", newState.voiceName)
+            ?.putBoolean("airlineIntro", newState.airlineIntro)
             ?.apply()
     }
 
     fun setEnabled(enabled: Boolean) = save(_state.value.copy(enabled = enabled))
+
+    fun setVoice(name: String?) = save(_state.value.copy(voiceName = name))
+
+    fun setAirlineIntro(on: Boolean) = save(_state.value.copy(airlineIntro = on))
 
     fun setAudio(uri: String?, name: String?) = save(_state.value.copy(audioUri = uri, audioName = name))
 

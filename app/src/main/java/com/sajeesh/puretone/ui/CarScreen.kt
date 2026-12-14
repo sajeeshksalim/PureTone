@@ -18,6 +18,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +40,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CarScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -70,6 +74,16 @@ fun CarScreen(modifier: Modifier = Modifier) {
     var bluetoothOk by remember { mutableStateOf(hasBluetoothPermission(context)) }
     var backgroundOk by remember { mutableStateOf(isIgnoringBatteryOptimisation(context)) }
     var testing by remember { mutableStateOf(false) }
+    var voices by remember { mutableStateOf<List<WelcomePlayer.VoiceOption>?>(null) }
+    LaunchedEffect(Unit) { WelcomePlayer.loadVoiceOptions(context) { voices = it } }
+
+    fun preview() {
+        testing = true
+        WelcomePlayer.play(context) { error ->
+            testing = false
+            if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose { if (testing) WelcomePlayer.stop() }
@@ -182,6 +196,55 @@ fun CarScreen(modifier: Modifier = Modifier) {
                     PillButton("Use phone voice") { WelcomeStore.setAudio(null, null) }
                 }
             }
+
+            if (welcome.audioUri == null) {
+                Spacer(Modifier.height(4.dp))
+                Text("Phone voice — airline style", color = Pt.Text, fontSize = 14.sp)
+                Text(
+                    "Recited slowly with a pause after each phrase, like the announcement on Saudia / flynas. " +
+                        "Tap a voice to hear it and pick the one closest to the plane (a male voice sounds most similar).",
+                    color = Pt.TextDim, fontSize = 12.sp
+                )
+                val list = voices
+                when {
+                    list == null -> Text("Loading voices…", color = Pt.TextDim, fontSize = 12.sp)
+                    list.isEmpty() -> Text(
+                        "No Arabic voice found. Install one: Settings → General management → Text-to-speech → " +
+                            "Preferred engine ⚙ → Install voice data → Arabic.",
+                        color = Pt.Pink, fontSize = 12.sp
+                    )
+                    else -> FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val selected = welcome.voiceName ?: ""
+                        PillButton("Auto", primary = selected.isEmpty()) {
+                            WelcomeStore.setVoice(null); preview()
+                        }
+                        list.forEach { v ->
+                            PillButton(v.label, primary = v.name == selected) {
+                                WelcomeStore.setVoice(v.name); preview()
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Airline announcement first", color = Pt.Text, fontSize = 14.sp)
+                        Text("\"سيداتي وسادتي، نستمع الآن إلى دعاء السفر\"", color = Pt.TextDim, fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = welcome.airlineIntro,
+                        onCheckedChange = { WelcomeStore.setAirlineIntro(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Pt.Bg1,
+                            checkedTrackColor = Pt.Teal,
+                            uncheckedThumbColor = Pt.TextDim,
+                            uncheckedTrackColor = Color(0x22FFFFFF),
+                        ),
+                    )
+                }
+            }
         }
 
         // One-time setup checklist
@@ -217,11 +280,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
                     WelcomePlayer.stop()
                     testing = false
                 } else {
-                    testing = true
-                    WelcomePlayer.play(context) { error ->
-                        testing = false
-                        if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
-                    }
+                    preview()
                 }
             }
 

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import java.util.Locale
 
 /**
@@ -43,6 +44,38 @@ object WelcomePlayer {
             "O Allah, You are our Companion on the journey and the Guardian of our family. " +
             "O Allah, I seek Your protection from the hardships of travel, from distressing sights, " +
             "and from returning to find harm in our wealth or family."
+
+    /** Announcement before the dua, as on Saudi flights. */
+    const val INTRO_ARABIC = "سَيِّدَاتِي وَسَادَتِي، نَسْتَمِعُ الآنَ إِلَى دُعَاءِ السَّفَرِ"
+
+    /** The dua split into the phrases the airline reciter pauses between. */
+    val DUA_PHRASES = listOf(
+        "اللَّهُ أَكْبَرُ",
+        "اللَّهُ أَكْبَرُ",
+        "اللَّهُ أَكْبَرُ",
+        "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا",
+        "وَمَا كُنَّا لَهُ مُقْرِنِينَ",
+        "وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ",
+        "اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَذَا الْبِرَّ وَالتَّقْوَى",
+        "وَمِنَ الْعَمَلِ مَا تَرْضَى",
+        "اللَّهُمَّ هَوِّنْ عَلَيْنَا سَفَرَنَا هَذَا",
+        "وَاطْوِ عَنَّا بُعْدَهُ",
+        "اللَّهُمَّ أَنْتَ الصَّاحِبُ فِي السَّفَرِ",
+        "وَالْخَلِيفَةُ فِي الْأَهْلِ",
+        "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ وَعْثَاءِ السَّفَرِ",
+        "وَكَآبَةِ الْمَنْظَرِ",
+        "وَسُوءِ الْمُنْقَلَبِ فِي الْمَالِ وَالْأَهْلِ",
+    )
+
+    // Airline style: calm, slow, slightly deep, with a pause after every phrase.
+    private const val RATE = 0.78f
+    private const val PITCH = 0.88f
+    private const val PAUSE_MS = 650L
+    private const val PAUSE_AFTER_INTRO_MS = 1300L
+    private const val PAUSE_AFTER_TAKBIR_MS = 900L
+    private const val LAST_UTTERANCE = "welcome_end"
+
+    data class VoiceOption(val name: String, val label: String)
 
     private val main = Handler(Looper.getMainLooper())
     private var mediaPlayer: MediaPlayer? = null
@@ -124,18 +157,88 @@ object WelcomePlayer {
             return
         }
         t.setAudioAttributes(attributes)
-        t.setSpeechRate(0.85f)
+        pickVoice(t)
+        t.setSpeechRate(RATE)
+        t.setPitch(PITCH)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                main.post { if (tts === t) finish(null) }
+                if (utteranceId == LAST_UTTERANCE) main.post { if (tts === t) finish(null) }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 main.post { if (tts === t) finish("Couldn't speak the dua.") }
             }
         })
-        t.speak(DUA_ARABIC, TextToSpeech.QUEUE_FLUSH, null, "welcome")
+
+        val intro = WelcomeStore.state.value.airlineIntro
+        val parts = (if (intro) listOf(INTRO_ARABIC) else emptyList()) + DUA_PHRASES
+        parts.forEachIndexed { i, phrase ->
+            val last = i == parts.lastIndex
+            val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            t.speak(phrase, mode, null, if (last) LAST_UTTERANCE else "part$i")
+            if (!last) {
+                val isIntro = intro && i == 0
+                val isTakbir = phrase == DUA_PHRASES[0]
+                val pause = when {
+                    isIntro -> PAUSE_AFTER_INTRO_MS
+                    isTakbir -> PAUSE_AFTER_TAKBIR_MS
+                    else -> PAUSE_MS
+                }
+                t.playSilentUtterance(pause, TextToSpeech.QUEUE_ADD, "pause$i")
+            }
+        }
+    }
+
+    /** Arabic voices on this phone, offline ones first. */
+    private fun arabicVoices(t: TextToSpeech): List<Voice> = try {
+        t.voices.orEmpty()
+            .filter { it.locale.language == "ar" }
+            .sortedWith(
+                compareBy<Voice>({ it.isNetworkConnectionRequired }, { it.locale.country != "SA" }, { it.name })
+            )
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private fun looksMale(v: Voice): Boolean {
+        val n = v.name.lowercase()
+        if ("female" in n) return false
+        return "male" in n || Regex("smtm\\d").containsMatchIn(n) || "#male" in n
+    }
+
+    private fun pickVoice(t: TextToSpeech) {
+        val voices = arabicVoices(t)
+        val wanted = WelcomeStore.state.value.voiceName
+        val voice = voices.firstOrNull { it.name == wanted }
+            ?: voices.firstOrNull { looksMale(it) && !it.isNetworkConnectionRequired }
+            ?: return
+        try {
+            t.voice = voice
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Lists the phone's Arabic voices for the voice picker (main thread). */
+    fun loadVoiceOptions(context: Context, onResult: (List<VoiceOption>) -> Unit) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context.applicationContext) { status ->
+            main.post {
+                val t = engine
+                val list = if (status == TextToSpeech.SUCCESS && t != null) {
+                    arabicVoices(t).mapIndexed { i, v ->
+                        val tags = buildList {
+                            if (looksMale(v)) add("male")
+                            if (v.locale.country.isNotEmpty()) add(v.locale.country)
+                            if (v.isNetworkConnectionRequired) add("online")
+                        }
+                        VoiceOption(v.name, "Voice ${i + 1}" + if (tags.isEmpty()) "" else " · " + tags.joinToString(" · "))
+                    }
+                } else emptyList()
+                t?.shutdown()
+                onResult(list)
+            }
+        }
     }
 
     private fun finish(error: String?) {
