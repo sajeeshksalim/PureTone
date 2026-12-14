@@ -251,8 +251,8 @@ fun CarScreen(modifier: Modifier = Modifier) {
 
             Spacer(Modifier.height(2.dp))
             StatusLine("Next car start", nextPlayText(timing.nextPlayAt))
-            StatusLine("Last played", timing.lastPlayed.takeIf { it > 0 }?.let(::formatTime) ?: "Never")
-            StatusLine("Car last switched off", timing.lastDisconnected.takeIf { it > 0 }?.let(::formatTime) ?: "—")
+            StatusLine("Last played", timing.lastPlayed.takeIf { it > 0 }?.let(::formatWhen) ?: "Never")
+            StatusLine("Car last switched off", timing.lastDisconnected.takeIf { it > 0 }?.let(::formatWhen) ?: "—")
         }
 
         // Activity log
@@ -279,7 +279,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
             }
             events.forEach { e ->
                 Row {
-                    Text(formatTime(e.time), color = Pt.Teal, fontSize = 12.sp, modifier = Modifier.width(96.dp))
+                    Text(formatWhen(e.time), color = Pt.Teal, fontSize = 12.sp, modifier = Modifier.width(96.dp))
                     Text(e.text, color = Pt.TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 }
             }
@@ -331,11 +331,11 @@ private fun StatusLine(label: String, value: String) {
     }
 }
 
-private fun formatTime(time: Long): String =
+private fun formatWhen(time: Long): String =
     SimpleDateFormat("d MMM, h:mm a", Locale.ENGLISH).format(Date(time))
 
 private fun nextPlayText(nextPlayAt: Long): String =
-    if (nextPlayAt <= System.currentTimeMillis()) "Will play ✓" else "Quiet until ${formatTime(nextPlayAt)}"
+    if (nextPlayAt <= System.currentTimeMillis()) "Will play ✓" else "Quiet until ${formatWhen(nextPlayAt)}"
 
 @Composable
 private fun PillButton(text: String, primary: Boolean = false, onClick: () -> Unit) {

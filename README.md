@@ -50,7 +50,7 @@ Android Auto hides apps that were not installed from the Play Store, so:
 4. **Test** section: *Play on phone* (hear it now), *Test in car now* (plays through the car
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.
-5. In the car it plays In the car it plays about 3 seconds after Android Auto opens,
+5. In the car it plays about 3 seconds after Android Auto opens,
    then again only after the car has been off for more than 5 hours (short stops stay quiet).
 
 ## Best quality checklist
