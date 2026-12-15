@@ -68,7 +68,7 @@ object WelcomeStore {
     )
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
-    const val IDLE_RESET_MS = 3 * 60 * 60 * 1000L
+    const val IDLE_RESET_MS = 2 * 60 * 60 * 1000L
 
     private const val PREFS = "welcome_prefs"
     private val _state = MutableStateFlow(WelcomeState())
@@ -216,7 +216,7 @@ object WelcomeStore {
 
     /**
      * True if the dua should play now: never played before, or the car has been
-     * idle (disconnected) for 3 hours or more since the last trip.
+     * idle (disconnected) for 2 hours or more since the last trip.
      */
     fun idleLongEnough(): Boolean = System.currentTimeMillis() >= _timing.value.nextPlayAt
 
