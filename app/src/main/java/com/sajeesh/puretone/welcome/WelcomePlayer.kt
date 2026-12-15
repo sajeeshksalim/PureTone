@@ -98,9 +98,35 @@ object WelcomePlayer {
     /** Bumped on every play/stop, so delayed steps from an old run do nothing. */
     private var generation = 0
 
-    /** 0.6 = 60% of the current system/car volume. Only affects the dua, not the system volume. */
-    private val volume: Float
-        get() = WelcomeStore.state.value.volumePercent.coerceIn(5, 100) / 100f
+    /**
+     * The sounds themselves play at full level; the loudness is set by moving the media
+     * volume (phone -> car) to the chosen level, e.g. 60%, for the dua and welcome note.
+     */
+    private val volume: Float get() = 1f
+
+    /** Media volume before the welcome, restored afterwards (-1 = nothing to restore). */
+    private var savedMediaVolume = -1
+
+    private fun setWelcomeVolume(am: AudioManager) {
+        try {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val pct = WelcomeStore.state.value.volumePercent.coerceIn(5, 100)
+            val target = Math.round(max * pct / 100f).coerceIn(1, max)
+            if (savedMediaVolume < 0) savedMediaVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun restoreVolume() {
+        val saved = savedMediaVolume
+        savedMediaVolume = -1
+        if (saved < 0) return
+        try {
+            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, saved, 0)
+        } catch (_: Exception) {
+        }
+    }
 
     private fun volumeParams() = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
 
@@ -146,6 +172,7 @@ object WelcomePlayer {
             .build()
         focus = request
         am?.requestAudioFocus(request)
+        am?.let { setWelcomeVolume(it) }
         return app
     }
 
@@ -504,6 +531,7 @@ object WelcomePlayer {
 
     private fun release() {
         releaseSources()
+        restoreVolume()
         focus?.let { audioManager?.abandonAudioFocusRequest(it) }
         focus = null
         appContext = null

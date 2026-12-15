@@ -334,7 +334,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
                 Text("${welcome.volumePercent}%", color = Pt.Teal, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
             Text(
-                "Of the car's current volume, only while the dua plays. Your volume setting isn't changed.",
+                "The volume is set to this level while the dua and welcome note play, then goes back to where it was.",
                 color = Pt.TextDim, fontSize = 12.sp
             )
             var sliderValue by remember(welcome.volumePercent) { mutableStateOf(welcome.volumePercent.toFloat()) }
