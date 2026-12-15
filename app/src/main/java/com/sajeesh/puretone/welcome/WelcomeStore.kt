@@ -18,7 +18,7 @@ data class WelcomeState(
     /** Say "Ladies and gentlemen, we will now listen to the travel dua" first, like on the plane. */
     val airlineIntro: Boolean = true,
     /** Dua loudness as a % of the current system/car volume (only while the dua plays). */
-    val volumePercent: Int = 35,
+    val volumePercent: Int = 60,
     /** Spoken in English after the dua. */
     val messageEnabled: Boolean = true,
     val messageText: String = WelcomeStore.DEFAULT_MESSAGE,
@@ -64,7 +64,7 @@ object WelcomeStore {
     )
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
-    const val IDLE_RESET_MS = 5 * 60 * 60 * 1000L
+    const val IDLE_RESET_MS = 3 * 60 * 60 * 1000L
 
     private const val PREFS = "welcome_prefs"
     private val _state = MutableStateFlow(WelcomeState())
@@ -92,7 +92,7 @@ object WelcomeStore {
                 audioName = p.getString("audioName", null),
                 voiceName = p.getString("voiceName", null),
                 airlineIntro = p.getBoolean("airlineIntro", true),
-                volumePercent = p.getInt("volumePercent", 35),
+                volumePercent = p.getInt("volumePercentV2", 60),
                 messageEnabled = p.getBoolean("messageEnabled", true),
                 messageText = (p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE)
                     .let { if (it.trim() in OLD_DEFAULT_MESSAGES) DEFAULT_MESSAGE else it },
@@ -142,7 +142,7 @@ object WelcomeStore {
             ?.putString("audioName", newState.audioName)
             ?.putString("voiceName", newState.voiceName)
             ?.putBoolean("airlineIntro", newState.airlineIntro)
-            ?.putInt("volumePercent", newState.volumePercent)
+            ?.putInt("volumePercentV2", newState.volumePercent)
             ?.putBoolean("messageEnabled", newState.messageEnabled)
             ?.putString("messageText", newState.messageText)
             ?.putBoolean("cinematic", newState.cinematic)
@@ -192,7 +192,7 @@ object WelcomeStore {
 
     /**
      * True if the dua should play now: never played before, or the car has been
-     * idle (disconnected) for 5 hours or more since the last trip.
+     * idle (disconnected) for 3 hours or more since the last trip.
      */
     fun idleLongEnough(): Boolean = System.currentTimeMillis() >= _timing.value.nextPlayAt
 

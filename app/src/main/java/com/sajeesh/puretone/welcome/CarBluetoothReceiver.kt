@@ -10,7 +10,7 @@ import androidx.core.content.IntentCompat
 
 /**
  * Wakes PureTone when a Bluetooth device connects. If it could be a car and the car
- * has been off for 5+ hours, WelcomeService waits for Android Auto and plays the dua.
+ * has been off for 3+ hours, WelcomeService waits for Android Auto and plays the dua.
  * Disconnects are recorded as the car's "engine off" time.
  */
 class CarBluetoothReceiver : BroadcastReceiver() {
@@ -46,7 +46,7 @@ class CarBluetoothReceiver : BroadcastReceiver() {
             return
         }
         if (!WelcomeStore.idleLongEnough()) {
-            WelcomeStore.log("${st.carName ?: "Car"} connected — it was off less than 5 hours, so staying quiet")
+            WelcomeStore.log("${st.carName ?: "Car"} connected — it was off less than 3 hours, so staying quiet")
             return
         }
         WelcomeStore.log("${st.carName ?: "Car"} connected — waiting for Android Auto…")

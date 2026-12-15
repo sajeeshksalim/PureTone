@@ -51,7 +51,7 @@ Android Auto hides apps that were not installed from the Play Store, so:
 2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
 3. Sound: the **Airline recording** (Saudi airline travel dua, built in) plays by default.
    You can also pick **Phone voice** (Arabic text-to-speech, airline style) or **Choose a file…**.
-   **Dua volume** (default 35% of the car's current volume, only during the dua) and a
+   **Dua volume** (default 60% of the car's current volume, only during the dua) and a
    **welcome note after the dua** (default "Welcome to GMC. All systems are ready. Please fasten your seat belt. Sit back, relax,
    and enjoy the drive. Wishing you a safe journey." — deep announcer-style male voice) are adjustable; you can add {greeting}, which becomes
    Good morning / afternoon / evening. With **Premium music** on, an original music bed
@@ -61,7 +61,7 @@ Android Auto hides apps that were not installed from the Play Store, so:
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.
 5. In the car it plays about 3 seconds after Android Auto opens,
-   then again only after the car has been off for more than 5 hours (short stops stay quiet).
+   then again only after the car has been off for more than 3 hours (short stops stay quiet).
 
 ## Best quality checklist
 - Use FLAC / WAV files (16-bit / 44.1 kHz CD quality is all a car can use).

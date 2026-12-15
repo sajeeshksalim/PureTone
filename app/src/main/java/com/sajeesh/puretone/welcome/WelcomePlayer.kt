@@ -98,7 +98,7 @@ object WelcomePlayer {
     /** Bumped on every play/stop, so delayed steps from an old run do nothing. */
     private var generation = 0
 
-    /** 0.35 = 35% of the current system/car volume. Only affects the dua, not the system volume. */
+    /** 0.6 = 60% of the current system/car volume. Only affects the dua, not the system volume. */
     private val volume: Float
         get() = WelcomeStore.state.value.volumePercent.coerceIn(5, 100) / 100f
 
