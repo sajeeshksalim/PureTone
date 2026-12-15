@@ -30,11 +30,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -50,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -258,6 +263,77 @@ fun CarScreen(modifier: Modifier = Modifier) {
                             uncheckedThumbColor = Pt.TextDim,
                             uncheckedTrackColor = Color(0x22FFFFFF),
                         ),
+                    )
+                }
+            }
+        }
+
+        // Volume + welcome message
+        Column(
+            Modifier.fillMaxWidth().glass().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Dua volume", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text("${welcome.volumePercent}%", color = Pt.Teal, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+            Text(
+                "Of the car's current volume, only while the dua plays. Your volume setting isn't changed.",
+                color = Pt.TextDim, fontSize = 12.sp
+            )
+            var sliderValue by remember(welcome.volumePercent) { mutableStateOf(welcome.volumePercent.toFloat()) }
+            Slider(
+                value = sliderValue,
+                onValueChange = { sliderValue = it },
+                onValueChangeFinished = { WelcomeStore.setVolumePercent(sliderValue.toInt()) },
+                valueRange = 5f..100f,
+                steps = 18,
+                colors = SliderDefaults.colors(
+                    thumbColor = Pt.Teal,
+                    activeTrackColor = Pt.Teal,
+                    inactiveTrackColor = Color(0x22FFFFFF),
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                ),
+            )
+
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Message after the dua", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("Spoken in English, same volume as the dua", color = Pt.TextDim, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = welcome.messageEnabled,
+                    onCheckedChange = { WelcomeStore.setMessageEnabled(it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Pt.Bg1,
+                        checkedTrackColor = Pt.Teal,
+                        uncheckedThumbColor = Pt.TextDim,
+                        uncheckedTrackColor = Color(0x22FFFFFF),
+                    ),
+                )
+            }
+            if (welcome.messageEnabled) {
+                BasicTextField(
+                    value = welcome.messageText,
+                    onValueChange = { WelcomeStore.setMessageText(it) },
+                    textStyle = TextStyle(color = Pt.Text, fontSize = 14.sp),
+                    cursorBrush = SolidColor(Pt.Teal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Pt.Glass)
+                        .border(1.dp, Pt.GlassBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+                if (welcome.messageText.trim() != WelcomeStore.DEFAULT_MESSAGE) {
+                    Text(
+                        "Reset to: \"${WelcomeStore.DEFAULT_MESSAGE}\"",
+                        color = Pt.TextDim, fontSize = 12.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .clickable { WelcomeStore.setMessageText(WelcomeStore.DEFAULT_MESSAGE) }
+                            .padding(vertical = 4.dp)
                     )
                 }
             }

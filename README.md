@@ -49,6 +49,8 @@ Android Auto hides apps that were not installed from the Play Store, so:
 2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
 3. Sound: the **Airline recording** (Saudi airline travel dua, built in) plays by default.
    You can also pick **Phone voice** (Arabic text-to-speech, airline style) or **Choose a file…**.
+   **Dua volume** (default 35% of the car's current volume, only during the dua) and a
+   **message after the dua** (default "Welcome to the world of GMC. Have a safe journey.") are adjustable.
 4. **Test** section: *Play on phone* (hear it now), *Test in car now* (plays through the car
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.

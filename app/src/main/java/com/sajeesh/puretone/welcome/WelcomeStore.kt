@@ -17,6 +17,11 @@ data class WelcomeState(
     val voiceName: String? = null,
     /** Say "Ladies and gentlemen, we will now listen to the travel dua" first, like on the plane. */
     val airlineIntro: Boolean = true,
+    /** Dua loudness as a % of the current system/car volume (only while the dua plays). */
+    val volumePercent: Int = 35,
+    /** Spoken in English after the dua. */
+    val messageEnabled: Boolean = true,
+    val messageText: String = WelcomeStore.DEFAULT_MESSAGE,
 )
 
 data class WelcomeEvent(val time: Long, val text: String)
@@ -33,6 +38,7 @@ object WelcomeStore {
     const val SOURCE_AIRLINE = "airline"
     const val SOURCE_VOICE = "voice"
     const val SOURCE_FILE = "file"
+    const val DEFAULT_MESSAGE = "Welcome to the world of GMC. Have a safe journey."
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
     const val IDLE_RESET_MS = 5 * 60 * 60 * 1000L
@@ -63,6 +69,9 @@ object WelcomeStore {
                 audioName = p.getString("audioName", null),
                 voiceName = p.getString("voiceName", null),
                 airlineIntro = p.getBoolean("airlineIntro", true),
+                volumePercent = p.getInt("volumePercent", 35),
+                messageEnabled = p.getBoolean("messageEnabled", true),
+                messageText = p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE,
             )
             _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
             _log.value = p.getString("log", null)
@@ -105,6 +114,9 @@ object WelcomeStore {
             ?.putString("audioName", newState.audioName)
             ?.putString("voiceName", newState.voiceName)
             ?.putBoolean("airlineIntro", newState.airlineIntro)
+            ?.putInt("volumePercent", newState.volumePercent)
+            ?.putBoolean("messageEnabled", newState.messageEnabled)
+            ?.putString("messageText", newState.messageText)
             ?.apply()
     }
 
@@ -113,6 +125,12 @@ object WelcomeStore {
     fun setVoice(name: String?) = save(_state.value.copy(voiceName = name))
 
     fun setAirlineIntro(on: Boolean) = save(_state.value.copy(airlineIntro = on))
+
+    fun setVolumePercent(percent: Int) = save(_state.value.copy(volumePercent = percent.coerceIn(5, 100)))
+
+    fun setMessageEnabled(on: Boolean) = save(_state.value.copy(messageEnabled = on))
+
+    fun setMessageText(text: String) = save(_state.value.copy(messageText = text))
 
     fun setSource(source: String) = save(_state.value.copy(source = source))
 

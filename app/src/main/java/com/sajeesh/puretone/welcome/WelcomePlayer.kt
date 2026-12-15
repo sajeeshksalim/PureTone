@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -84,6 +85,13 @@ object WelcomePlayer {
     private var focus: AudioFocusRequest? = null
     private var audioManager: AudioManager? = null
     private var onFinished: ((String?) -> Unit)? = null
+    private var appContext: Context? = null
+
+    /** 0.35 = 35% of the current system/car volume. Only affects the dua, not the system volume. */
+    private val volume: Float
+        get() = WelcomeStore.state.value.volumePercent.coerceIn(5, 100) / 100f
+
+    private fun volumeParams() = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
 
     private val attributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -98,6 +106,7 @@ object WelcomePlayer {
         val app = context.applicationContext
         WelcomeStore.init(app)
         onFinished = onDone
+        appContext = app
 
         val am = app.getSystemService(AudioManager::class.java)
         audioManager = am
@@ -132,8 +141,9 @@ object WelcomePlayer {
         mediaPlayer = mp
         mp.setAudioAttributes(attributes)
         mp.setDataSource(context, uri)
+        mp.setVolume(volume, volume)
         mp.setOnPreparedListener { it.start() }
-        mp.setOnCompletionListener { finish(null) }
+        mp.setOnCompletionListener { onDuaDone() }
         mp.setOnErrorListener { _, _, _ ->
             finish("Couldn't play the chosen audio file. Please choose it again.")
             true
@@ -173,7 +183,7 @@ object WelcomePlayer {
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                if (utteranceId == LAST_UTTERANCE) main.post { if (tts === t) finish(null) }
+                if (utteranceId == LAST_UTTERANCE) main.post { if (tts === t) onDuaDone() }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
@@ -186,7 +196,7 @@ object WelcomePlayer {
         parts.forEachIndexed { i, phrase ->
             val last = i == parts.lastIndex
             val mode = if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            t.speak(phrase, mode, null, if (last) LAST_UTTERANCE else "part$i")
+            t.speak(phrase, mode, volumeParams(), if (last) LAST_UTTERANCE else "part$i")
             if (!last) {
                 val isIntro = intro && i == 0
                 val isTakbir = phrase == DUA_PHRASES[0]
@@ -251,6 +261,54 @@ object WelcomePlayer {
         }
     }
 
+    // ------------------------------------------------ welcome message after the dua
+
+    private const val MESSAGE_UTTERANCE = "welcome_message"
+
+    private fun onDuaDone() {
+        val ctx = appContext
+        val st = WelcomeStore.state.value
+        val text = st.messageText.trim()
+        if (ctx == null || !st.messageEnabled || text.isEmpty()) {
+            finish(null)
+            return
+        }
+        releaseSources() // keep audio focus, so music stays paused until the message ends
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(ctx) { status -> main.post { onMessageTtsReady(engine, status, text) } }
+        tts = engine
+    }
+
+    private fun onMessageTtsReady(t: TextToSpeech?, status: Int, text: String) {
+        if (t == null || tts !== t) return
+        if (status != TextToSpeech.SUCCESS) {
+            finish(null) // the dua itself played fine
+            return
+        }
+        var lang = t.setLanguage(Locale.US)
+        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+            lang = t.setLanguage(Locale.ENGLISH)
+        }
+        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+            finish(null)
+            return
+        }
+        t.setAudioAttributes(attributes)
+        t.setSpeechRate(0.9f)
+        t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId == MESSAGE_UTTERANCE) main.post { if (tts === t) finish(null) }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                main.post { if (tts === t) finish(null) }
+            }
+        })
+        t.playSilentUtterance(700, TextToSpeech.QUEUE_FLUSH, "message_gap")
+        t.speak(text, TextToSpeech.QUEUE_ADD, volumeParams(), MESSAGE_UTTERANCE)
+    }
+
     private fun finish(error: String?) {
         val callback = onFinished
         onFinished = null
@@ -259,6 +317,14 @@ object WelcomePlayer {
     }
 
     private fun release() {
+        releaseSources()
+        focus?.let { audioManager?.abandonAudioFocusRequest(it) }
+        focus = null
+        appContext = null
+    }
+
+    /** Stops the recording / voice but keeps audio focus. */
+    private fun releaseSources() {
         mediaPlayer?.let { mp ->
             try { mp.stop() } catch (_: Exception) { }
             mp.release()
@@ -269,7 +335,5 @@ object WelcomePlayer {
             t.shutdown()
         }
         tts = null
-        focus?.let { audioManager?.abandonAudioFocusRequest(it) }
-        focus = null
     }
 }
