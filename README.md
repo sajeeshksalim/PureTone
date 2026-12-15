@@ -45,12 +45,16 @@ Android Auto hides apps that were not installed from the Play Store, so:
 5. Connect to the car — PureTone appears with your other media apps.
 
 ## Car welcome dua (one-time setup)
-1. Open PureTone → **Car** tab → turn on the switch, tap **Allow** for *Nearby devices*.
+1. Open PureTone → **Car** tab → turn on the switch, tap **Allow** for *Nearby devices*, then
+   **Your car → Choose** and pick the Acadia. The welcome then works **only in that car** — never in
+   any other car, even with Android Auto.
 2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
 3. Sound: the **Airline recording** (Saudi airline travel dua, built in) plays by default.
    You can also pick **Phone voice** (Arabic text-to-speech, airline style) or **Choose a file…**.
    **Dua volume** (default 35% of the car's current volume, only during the dua) and a
    **message after the dua** (default "Welcome to the world of GMC. Have a safe journey.") are adjustable.
+   With **Cinematic sound** on, a deep swell builds into a boom (`res/raw/welcome_intro.m4a`, an original
+   sound made by `tools/make_welcome_intro.py`) and the message is spoken with a wide hall echo.
 4. **Test** section: *Play on phone* (hear it now), *Test in car now* (plays through the car
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.

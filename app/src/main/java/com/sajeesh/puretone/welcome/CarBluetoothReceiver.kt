@@ -24,21 +24,32 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         if (!connected && intent.action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
         if (!WelcomeStore.state.value.enabled) return
 
-        if (device != null && !couldBeCar(device)) {
-            if (connected) WelcomeStore.log("Ignored a Bluetooth device that isn't a car (earbuds, watch…)")
+        val address = device?.let { addressOf(it) }
+        val st = WelcomeStore.state.value
+
+        // Only ever in the chosen car (the Acadia), never in any other car or device.
+        if (st.carAddress == null) {
+            if (connected && device != null && couldBeCar(device)) {
+                WelcomeStore.log("A car connected, but no car is chosen yet — open Car tab → Your car")
+            }
             return
         }
-        val address = device?.let { addressOf(it) }
+        if (!WelcomeStore.isMyCar(address)) {
+            if (connected && device != null && couldBeCar(device)) {
+                WelcomeStore.log("Connected to a different car/device — staying quiet (only ${st.carName ?: "your car"})")
+            }
+            return
+        }
 
         if (!connected) {
-            if (WelcomeStore.markDisconnected(address)) WelcomeStore.log("Car switched off (Bluetooth disconnected)")
+            if (WelcomeStore.markDisconnected(address)) WelcomeStore.log("${st.carName ?: "Car"} switched off (Bluetooth disconnected)")
             return
         }
         if (!WelcomeStore.idleLongEnough()) {
-            WelcomeStore.log("Car connected — it was off less than 5 hours, so staying quiet")
+            WelcomeStore.log("${st.carName ?: "Car"} connected — it was off less than 5 hours, so staying quiet")
             return
         }
-        WelcomeStore.log("Car connected — waiting for Android Auto…")
+        WelcomeStore.log("${st.carName ?: "Car"} connected — waiting for Android Auto…")
         if (!WelcomeService.start(context, address)) {
             WelcomeStore.log("Couldn't start in the background — set PureTone's Battery to Unrestricted")
         }
@@ -50,7 +61,7 @@ class CarBluetoothReceiver : BroadcastReceiver() {
 
     /** Skip devices that are clearly not a car: earbuds, watches, speakers, laptops… */
     @SuppressLint("MissingPermission")
-    private fun couldBeCar(device: BluetoothDevice): Boolean {
+    internal fun couldBeCar(device: BluetoothDevice): Boolean {
         val cls = try {
             device.bluetoothClass
         } catch (e: SecurityException) {

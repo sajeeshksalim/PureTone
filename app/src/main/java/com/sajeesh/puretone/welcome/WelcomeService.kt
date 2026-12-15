@@ -108,7 +108,9 @@ class WelcomeService : Service() {
     }
 
     private fun playWelcome() {
-        if (!test && (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough())) {
+        if (!test && (!WelcomeStore.state.value.enabled || !WelcomeStore.idleLongEnough() ||
+                !WelcomeStore.isMyCar(deviceAddress))
+        ) {
             stopSelf()
             return
         }

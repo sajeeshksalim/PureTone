@@ -1,6 +1,8 @@
 package com.sajeesh.puretone.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -35,7 +37,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -80,6 +84,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
     var backgroundOk by remember { mutableStateOf(isIgnoringBatteryOptimisation(context)) }
     var testing by remember { mutableStateOf(false) }
     var voices by remember { mutableStateOf<List<WelcomePlayer.VoiceOption>?>(null) }
+    var carChoices by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) { WelcomePlayer.loadVoiceOptions(context) { voices = it } }
 
     fun preview() {
@@ -128,6 +133,47 @@ fun CarScreen(modifier: Modifier = Modifier) {
         } catch (_: ActivityNotFoundException) {
             backgroundLauncher.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
+    }
+
+    carChoices?.let { choices ->
+        AlertDialog(
+            onDismissRequest = { carChoices = null },
+            containerColor = Pt.Bg1,
+            title = { Text("Which one is your Acadia?", color = Pt.Text) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (choices.isEmpty()) {
+                        Text(
+                            "No paired Bluetooth devices found. Pair your phone with the Acadia first " +
+                                "(Settings → Connections → Bluetooth), then come back.",
+                            color = Pt.TextDim, fontSize = 13.sp
+                        )
+                    }
+                    choices.forEach { (address, name) ->
+                        Text(
+                            name,
+                            color = if (address == welcome.carAddress) Pt.Teal else Pt.Text,
+                            fontSize = 15.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Pt.Glass)
+                                .clickable {
+                                    WelcomeStore.setCar(address, name)
+                                    carChoices = null
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { carChoices = null }) { Text("Cancel", color = Pt.Teal) }
+            },
+        )
     }
 
     Column(
@@ -315,6 +361,22 @@ fun CarScreen(modifier: Modifier = Modifier) {
                 )
             }
             if (welcome.messageEnabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Cinematic sound", color = Pt.Text, fontSize = 14.sp)
+                        Text("Deep swell and boom, then the voice with a big hall echo", color = Pt.TextDim, fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = welcome.cinematic,
+                        onCheckedChange = { WelcomeStore.setCinematic(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Pt.Bg1,
+                            checkedTrackColor = Pt.Teal,
+                            uncheckedThumbColor = Pt.TextDim,
+                            uncheckedTrackColor = Color(0x22FFFFFF),
+                        ),
+                    )
+                }
                 BasicTextField(
                     value = welcome.messageText,
                     onValueChange = { WelcomeStore.setMessageText(it) },
@@ -345,6 +407,22 @@ fun CarScreen(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("One-time setup", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            SetupRow(
+                done = welcome.carAddress != null,
+                title = welcome.carName?.let { "Your car: $it" } ?: "Your car: not chosen",
+                detail = if (welcome.carAddress != null)
+                    "The welcome works only in this car — never in any other car, even with Android Auto."
+                else "Choose your GMC Acadia, so the welcome never plays in any other car.",
+                fixLabel = if (welcome.carAddress != null) "Change" else "Choose",
+                alwaysShowFix = true,
+                onFix = {
+                    if (!bluetoothOk) {
+                        askBluetooth()
+                    } else {
+                        carChoices = pairedDevices(context)
+                    }
+                },
+            )
             SetupRow(
                 done = bluetoothOk,
                 title = "Nearby devices (Bluetooth)",
@@ -440,7 +518,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxWidth().glass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("How it works", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(
-                "When your phone connects to the Acadia, PureTone waits for Android Auto to start, " +
+                "Only in the car you chose. When your phone connects to it, PureTone waits for Android Auto to start, " +
                     "then plays the dua through the car speakers. Any music pauses for a moment and then continues.",
                 color = Pt.TextDim, fontSize = 13.sp
             )
@@ -454,7 +532,14 @@ fun CarScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SetupRow(done: Boolean, title: String, detail: String, onFix: () -> Unit) {
+private fun SetupRow(
+    done: Boolean,
+    title: String,
+    detail: String,
+    fixLabel: String = "Allow",
+    alwaysShowFix: Boolean = false,
+    onFix: () -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             if (done) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
@@ -467,9 +552,9 @@ private fun SetupRow(done: Boolean, title: String, detail: String, onFix: () -> 
             Text(title, color = Pt.Text, fontSize = 14.sp)
             Text(detail, color = Pt.TextDim, fontSize = 12.sp)
         }
-        if (!done) {
+        if (!done || alwaysShowFix) {
             Spacer(Modifier.width(8.dp))
-            PillButton("Allow", primary = true, onClick = onFix)
+            PillButton(fixLabel, primary = !done, onClick = onFix)
         }
     }
 }
@@ -505,6 +590,18 @@ private fun PillButton(text: String, primary: Boolean = false, onClick: () -> Un
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp)
     )
+}
+
+/** Paired Bluetooth devices (address to name), likely car names first. */
+@SuppressLint("MissingPermission")
+private fun pairedDevices(context: Context): List<Pair<String, String>> = try {
+    val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+    val carWords = listOf("gmc", "acadia", "chevrolet", "mylink", "car", "auto")
+    adapter?.bondedDevices.orEmpty()
+        .map { it.address to (it.name ?: it.address) }
+        .sortedWith(compareBy<Pair<String, String>>({ p -> carWords.none { p.second.lowercase().contains(it) } }, { it.second.lowercase() }))
+} catch (e: SecurityException) {
+    emptyList()
 }
 
 private fun hasBluetoothPermission(context: Context): Boolean =

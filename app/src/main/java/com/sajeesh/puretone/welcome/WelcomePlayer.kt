@@ -9,10 +9,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import com.sajeesh.puretone.R
+import java.io.File
 import java.util.Locale
 
 /**
@@ -87,6 +89,15 @@ object WelcomePlayer {
     private var onFinished: ((String?) -> Unit)? = null
     private var appContext: Context? = null
 
+    // Cinematic welcome message (after the dua)
+    private var introPlayer: MediaPlayer? = null
+    private var voicePlayer: MediaPlayer? = null
+    private var introDone = true
+    private var voiceDone = true
+    private var introStartedAt = 0L
+    /** Bumped on every play/stop, so delayed steps from an old run do nothing. */
+    private var generation = 0
+
     /** 0.35 = 35% of the current system/car volume. Only affects the dua, not the system volume. */
     private val volume: Float
         get() = WelcomeStore.state.value.volumePercent.coerceIn(5, 100) / 100f
@@ -103,6 +114,7 @@ object WelcomePlayer {
     /** [onDone] receives null when it played, or a short message if it could not play. */
     fun play(context: Context, onDone: (String?) -> Unit = {}) {
         stop()
+        generation++
         val app = context.applicationContext
         WelcomeStore.init(app)
         onFinished = onDone
@@ -132,6 +144,7 @@ object WelcomePlayer {
         Uri.parse("android.resource://${context.packageName}/${R.raw.dua_safar}")
 
     fun stop() {
+        generation++
         onFinished = null
         release()
     }
@@ -261,9 +274,13 @@ object WelcomePlayer {
         }
     }
 
-    // ------------------------------------------------ welcome message after the dua
+    // ------------------------------------------------ cinematic welcome message after the dua
+    //
+    // A deep swell builds up and lands in a big boom (res/raw/welcome_intro.m4a, ~8.6 s).
+    // On its echo tail, the message is spoken in English with a wide concert-hall echo.
 
-    private const val MESSAGE_UTTERANCE = "welcome_message"
+    private const val VOICE_OFFSET_MS = 4300L // just after the boom
+    private const val SYNTH_ID = "welcome_message"
 
     private fun onDuaDone() {
         val ctx = appContext
@@ -274,39 +291,101 @@ object WelcomePlayer {
             return
         }
         releaseSources() // keep audio focus, so music stays paused until the message ends
+        introDone = !st.cinematic
+        voiceDone = false
+        if (st.cinematic) startIntro(ctx)
         var engine: TextToSpeech? = null
         engine = TextToSpeech(ctx) { status -> main.post { onMessageTtsReady(engine, status, text) } }
         tts = engine
     }
 
+    private fun startIntro(ctx: Context) {
+        try {
+            val mp = MediaPlayer()
+            introPlayer = mp
+            mp.setAudioAttributes(attributes)
+            mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.welcome_intro}"))
+            mp.setVolume(volume, volume)
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnCompletionListener { introDone = true; maybeFinish() }
+            mp.setOnErrorListener { _, _, _ -> introDone = true; maybeFinish(); true }
+            introStartedAt = SystemClock.elapsedRealtime()
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            introPlayer?.release()
+            introPlayer = null
+            introDone = true
+        }
+    }
+
+    private fun setEnglish(t: TextToSpeech): Boolean {
+        for (locale in listOf(Locale.US, Locale.UK, Locale.ENGLISH)) {
+            val r = t.setLanguage(locale)
+            if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) return true
+        }
+        return false
+    }
+
     private fun onMessageTtsReady(t: TextToSpeech?, status: Int, text: String) {
-        if (t == null || tts !== t) return
-        if (status != TextToSpeech.SUCCESS) {
-            finish(null) // the dua itself played fine
+        val ctx = appContext
+        if (t == null || tts !== t || ctx == null) return
+        if (status != TextToSpeech.SUCCESS || !setEnglish(t)) {
+            voiceDone = true
+            maybeFinish()
             return
         }
-        var lang = t.setLanguage(Locale.US)
-        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
-            lang = t.setLanguage(Locale.ENGLISH)
-        }
-        if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
-            finish(null)
-            return
-        }
-        t.setAudioAttributes(attributes)
-        t.setSpeechRate(0.9f)
+        t.setSpeechRate(0.88f)
+        t.setPitch(0.92f)
+        val raw = File(ctx.cacheDir, "welcome_message.wav")
+        val withHall = File(ctx.cacheDir, "welcome_message_hall.wav")
+        val gen = generation
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                if (utteranceId == MESSAGE_UTTERANCE) main.post { if (tts === t) finish(null) }
+                if (utteranceId != SYNTH_ID) return
+                // Runs on a TTS background thread: fine for the echo processing.
+                val ok = WelcomeStore.state.value.cinematic && CinematicVoice.addHall(raw, withHall)
+                main.post { if (gen == generation) playVoice(if (ok) withHall else raw) }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                main.post { if (tts === t) finish(null) }
+                main.post { if (gen == generation) { voiceDone = true; maybeFinish() } }
             }
         })
-        t.playSilentUtterance(700, TextToSpeech.QUEUE_FLUSH, "message_gap")
-        t.speak(text, TextToSpeech.QUEUE_ADD, volumeParams(), MESSAGE_UTTERANCE)
+        if (t.synthesizeToFile(text, Bundle(), raw, SYNTH_ID) != TextToSpeech.SUCCESS) {
+            voiceDone = true
+            maybeFinish()
+        }
+    }
+
+    private fun playVoice(file: File) {
+        val gen = generation
+        val wait = if (introPlayer != null) {
+            (introStartedAt + VOICE_OFFSET_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        } else 300L
+        main.postDelayed({
+            if (gen != generation) return@postDelayed
+            try {
+                val mp = MediaPlayer()
+                voicePlayer = mp
+                mp.setAudioAttributes(attributes)
+                mp.setDataSource(file.path)
+                mp.setVolume(volume, volume)
+                mp.setOnPreparedListener { it.start() }
+                mp.setOnCompletionListener { voiceDone = true; maybeFinish() }
+                mp.setOnErrorListener { _, _, _ -> voiceDone = true; maybeFinish(); true }
+                mp.prepareAsync()
+            } catch (e: Exception) {
+                voicePlayer?.release()
+                voicePlayer = null
+                voiceDone = true
+                maybeFinish()
+            }
+        }, wait)
+    }
+
+    private fun maybeFinish() {
+        if (introDone && voiceDone) finish(null)
     }
 
     private fun finish(error: String?) {
@@ -325,6 +404,12 @@ object WelcomePlayer {
 
     /** Stops the recording / voice but keeps audio focus. */
     private fun releaseSources() {
+        for (mp in listOfNotNull(introPlayer, voicePlayer)) {
+            try { mp.stop() } catch (_: Exception) { }
+            mp.release()
+        }
+        introPlayer = null
+        voicePlayer = null
         mediaPlayer?.let { mp ->
             try { mp.stop() } catch (_: Exception) { }
             mp.release()

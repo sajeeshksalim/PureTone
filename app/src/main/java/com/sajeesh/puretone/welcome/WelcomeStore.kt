@@ -22,6 +22,11 @@ data class WelcomeState(
     /** Spoken in English after the dua. */
     val messageEnabled: Boolean = true,
     val messageText: String = WelcomeStore.DEFAULT_MESSAGE,
+    /** Cinematic swell + hall echo for the message. */
+    val cinematic: Boolean = true,
+    /** The only car the welcome works in (Bluetooth address + name). Null = not chosen yet. */
+    val carAddress: String? = null,
+    val carName: String? = null,
 )
 
 data class WelcomeEvent(val time: Long, val text: String)
@@ -72,6 +77,9 @@ object WelcomeStore {
                 volumePercent = p.getInt("volumePercent", 35),
                 messageEnabled = p.getBoolean("messageEnabled", true),
                 messageText = p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE,
+                cinematic = p.getBoolean("cinematic", true),
+                carAddress = p.getString("myCarAddress", null),
+                carName = p.getString("myCarName", null),
             )
             _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
             _log.value = p.getString("log", null)
@@ -117,6 +125,9 @@ object WelcomeStore {
             ?.putInt("volumePercent", newState.volumePercent)
             ?.putBoolean("messageEnabled", newState.messageEnabled)
             ?.putString("messageText", newState.messageText)
+            ?.putBoolean("cinematic", newState.cinematic)
+            ?.putString("myCarAddress", newState.carAddress)
+            ?.putString("myCarName", newState.carName)
             ?.apply()
     }
 
@@ -132,6 +143,19 @@ object WelcomeStore {
 
     fun setMessageText(text: String) = save(_state.value.copy(messageText = text))
 
+    fun setCinematic(on: Boolean) = save(_state.value.copy(cinematic = on))
+
+    /** Lock the welcome to this car only. */
+    fun setCar(address: String?, name: String?) {
+        save(_state.value.copy(carAddress = address, carName = name))
+        if (address != null) log("Welcome locked to ${name ?: "your car"}")
+    }
+
+    fun isMyCar(address: String?): Boolean {
+        val mine = _state.value.carAddress ?: return false
+        return address != null && address.equals(mine, ignoreCase = true)
+    }
+
     fun setSource(source: String) = save(_state.value.copy(source = source))
 
     /** A chosen file also becomes the sound to play. */
@@ -142,9 +166,6 @@ object WelcomeStore {
             source = if (uri != null) SOURCE_FILE else SOURCE_AIRLINE,
         )
     )
-
-    /** The car's Bluetooth address, remembered the first time the dua plays in it. */
-    val carAddress: String? get() = prefs?.getString("carAddress", null)
 
     /**
      * True if the dua should play now: never played before, or the car has been
@@ -157,14 +178,12 @@ object WelcomeStore {
         _timing.value = _timing.value.copy(lastPlayed = now)
         val e = prefs?.edit() ?: return
         e.putLong("lastPlayed", now)
-        if (deviceAddress != null) e.putString("carAddress", deviceAddress)
         e.apply()
     }
 
     /** Called when a Bluetooth device disconnects: the car's "engine off" time. */
     fun markDisconnected(deviceAddress: String?): Boolean {
-        val car = carAddress
-        if (car != null && deviceAddress != null && car != deviceAddress) return false // not the car
+        if (!isMyCar(deviceAddress)) return false // only the chosen car counts
         val now = System.currentTimeMillis()
         _timing.value = _timing.value.copy(lastDisconnected = now)
         prefs?.edit()?.putLong("lastDisconnected", now)?.apply()
