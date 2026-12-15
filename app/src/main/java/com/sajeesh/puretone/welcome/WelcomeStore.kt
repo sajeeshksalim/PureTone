@@ -45,9 +45,13 @@ object WelcomeStore {
     const val SOURCE_AIRLINE = "airline"
     const val SOURCE_VOICE = "voice"
     const val SOURCE_FILE = "file"
-    const val DEFAULT_MESSAGE = "Welcome to GMC."
+    const val DEFAULT_MESSAGE =
+        "Welcome to GMC. All systems are ready. " +
+            "Please fasten your seat belt, then sit back, relax, and enjoy the drive. " +
+            "Have a safe journey."
     /** Earlier defaults: replaced automatically by the current one. */
     private val OLD_DEFAULT_MESSAGES = setOf(
+        "Welcome to GMC.",
         "Welcome to the world of GMC. Have a safe journey.",
         "{greeting}, Sajeesh. Welcome to your GMC Acadia AT4. All systems are ready. " +
             "Sit back, relax, and enjoy the drive. Have a safe journey.",
