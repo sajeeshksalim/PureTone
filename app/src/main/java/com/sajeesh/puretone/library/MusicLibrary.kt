@@ -23,6 +23,7 @@ data class Track(
     val folder: String,
     val trackNumber: Int,
     val fileName: String,
+    val modified: Long = 0L,
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val artworkUri: Uri get() = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
@@ -69,6 +70,48 @@ object MusicLibrary {
     @Volatile
     private var cache: List<Track>? = null
 
+    /**
+     * Show only lossless songs (FLAC, WAV, AIFF, ALAC) everywhere in the library and in
+     * Android Auto. Doesn't affect the built-in dua and welcome sounds, which aren't library songs.
+     */
+    fun losslessOnly(context: Context): Boolean =
+        context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).getBoolean("losslessOnly", true)
+
+    fun setLosslessOnly(context: Context, on: Boolean) {
+        context.getSharedPreferences("library_prefs", Context.MODE_PRIVATE).edit().putBoolean("losslessOnly", on).apply()
+        invalidate()
+    }
+
+    private fun isM4a(t: Track): Boolean {
+        val ext = t.fileName.substringAfterLast('.', "").lowercase()
+        return ext == "m4a" || ext == "mp4" || t.mimeType.contains("mp4") || t.mimeType.contains("m4a")
+    }
+
+    /** M4A can be lossless (ALAC) or lossy (AAC): check the codec inside the file once, then remember it. */
+    private fun isAlac(context: Context, t: Track): Boolean {
+        val prefs = context.getSharedPreferences("codec_cache", Context.MODE_PRIVATE)
+        val key = "${t.id}:${t.modified}"
+        prefs.getString(key, null)?.let { return it == "alac" }
+        var alac = false
+        val ex = android.media.MediaExtractor()
+        try {
+            ex.setDataSource(context, t.uri, null)
+            for (i in 0 until ex.trackCount) {
+                val mime = ex.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("audio/")) {
+                    alac = mime == "audio/alac"
+                    break
+                }
+            }
+        } catch (e: Exception) {
+            alac = false
+        } finally {
+            ex.release()
+        }
+        prefs.edit().putString(key, if (alac) "alac" else "lossy").apply()
+        return alac
+    }
+
     fun hasPermission(context: Context): Boolean {
         val perm = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -95,6 +138,7 @@ object MusicLibrary {
             MediaStore.Audio.Media.RELATIVE_PATH,
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DATE_MODIFIED,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         try {
@@ -113,6 +157,7 @@ object MusicLibrary {
                 val iPath = c.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
                 val iTrack = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
                 val iName = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val iMod = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
                 while (c.moveToNext()) {
                     val artist = c.getString(iArtist)
                     result += Track(
@@ -126,14 +171,20 @@ object MusicLibrary {
                         folder = (c.getString(iPath) ?: "").trimEnd('/'),
                         trackNumber = c.getInt(iTrack) % 1000,
                         fileName = c.getString(iName) ?: "",
+                        modified = c.getLong(iMod),
                     )
                 }
             }
         } catch (e: SecurityException) {
             return emptyList()
         }
-        cache = result
-        return result
+        // Mark ALAC files (inside .m4a) so they get the lossless badge.
+        val marked = result.map { t ->
+            if (isM4a(t) && isAlac(context, t)) t.copy(mimeType = "audio/alac") else t
+        }
+        val shown = if (losslessOnly(context)) marked.filter { isLossless(it.format) } else marked
+        cache = shown
+        return shown
     }
 
     fun trackById(context: Context, id: Long): Track? = tracks(context).firstOrNull { it.id == id }

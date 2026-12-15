@@ -36,6 +36,9 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,6 +111,7 @@ fun LibraryScreen(
     var folders by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
+    var losslessOnly by remember { mutableStateOf(MusicLibrary.losslessOnly(context)) }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(SearchResults()) }
@@ -210,6 +214,30 @@ fun LibraryScreen(
                             .padding(horizontal = 16.dp, vertical = 9.dp)
                     )
                 }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (losslessOnly) "Lossless only · FLAC, WAV, AIFF, ALAC" else "Showing all formats",
+                    color = if (losslessOnly) Pt.Teal else Pt.TextDim, fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = losslessOnly,
+                    onCheckedChange = {
+                        losslessOnly = it
+                        MusicLibrary.setLosslessOnly(context, it)
+                        refresh++
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Pt.Bg1,
+                        checkedTrackColor = Pt.Teal,
+                        uncheckedThumbColor = Pt.TextDim,
+                        uncheckedTrackColor = Color(0x22FFFFFF),
+                    ),
+                )
             }
         }
 
