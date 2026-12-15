@@ -85,7 +85,15 @@ object Announcer {
     }
 
     /** Joins the recordings with natural pauses into one 16-bit mono WAV. */
-    fun build(context: Context, pieces: List<Piece>, out: File): Boolean = try {
+    fun build(context: Context, pieces: List<Piece>, out: File): Boolean {
+        return try {
+            joinInto(context, pieces, out)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun joinInto(context: Context, pieces: List<Piece>, out: File): Boolean {
         var sampleRate = 0
         val chunks = mutableListOf<ShortArray>()
         for (p in pieces) {
@@ -103,9 +111,7 @@ object Announcer {
             System.arraycopy(c, 0, all, pos, c.size); pos += c.size
         }
         writeWav(out, all, sampleRate)
-        true
-    } catch (e: Exception) {
-        false
+        return true
     }
 
     private fun readPcm(bytes: ByteArray): Pair<Int, ShortArray>? {
