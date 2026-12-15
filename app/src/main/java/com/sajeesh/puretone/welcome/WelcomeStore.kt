@@ -46,9 +46,14 @@ object WelcomeStore {
     const val SOURCE_VOICE = "voice"
     const val SOURCE_FILE = "file"
     const val DEFAULT_MESSAGE =
-        "{greeting}, Sajeesh. Welcome to your GMC Acadia AT4. All systems are ready. " +
+        "{greeting}. Welcome to your GMC Acadia AT4. All systems are ready. " +
             "Sit back, relax, and enjoy the drive. Have a safe journey."
-    private const val OLD_DEFAULT_MESSAGE = "Welcome to the world of GMC. Have a safe journey."
+    /** Earlier defaults: replaced automatically by the current one. */
+    private val OLD_DEFAULT_MESSAGES = setOf(
+        "Welcome to the world of GMC. Have a safe journey.",
+        "{greeting}, Sajeesh. Welcome to your GMC Acadia AT4. All systems are ready. " +
+            "Sit back, relax, and enjoy the drive. Have a safe journey.",
+    )
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
     const val IDLE_RESET_MS = 5 * 60 * 60 * 1000L
@@ -82,7 +87,7 @@ object WelcomeStore {
                 volumePercent = p.getInt("volumePercent", 35),
                 messageEnabled = p.getBoolean("messageEnabled", true),
                 messageText = (p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE)
-                    .let { if (it.trim() == OLD_DEFAULT_MESSAGE) DEFAULT_MESSAGE else it },
+                    .let { if (it.trim() in OLD_DEFAULT_MESSAGES) DEFAULT_MESSAGE else it },
                 cinematic = p.getBoolean("cinematic", true),
                 carAddress = p.getString("myCarAddress", null),
                 carName = p.getString("myCarName", null),
