@@ -247,7 +247,9 @@ object WelcomePlayer {
     private fun looksMale(v: Voice): Boolean {
         val n = v.name.lowercase()
         if ("female" in n) return false
-        return "male" in n || Regex("smtm\\d").containsMatchIn(n) || "#male" in n
+        // Known male voices: Samsung "SMTm..", Google en-US iol/iom/tpd, en-GB gbd/rjs.
+        val googleMale = listOf("-x-iol-", "-x-iom-", "-x-tpd-", "-x-gbd-", "-x-rjs-")
+        return "male" in n || Regex("smtm\\d").containsMatchIn(n) || googleMale.any { it in n }
     }
 
     private fun pickVoice(t: TextToSpeech) {
@@ -421,8 +423,8 @@ object WelcomePlayer {
             maybeFinish()
             return
         }
-        t.setSpeechRate(0.9f)
-        t.setPitch(0.86f)
+        t.setSpeechRate(0.88f)
+        t.setPitch(0.8f) // deeper, announcer-style
         val raw = File(ctx.cacheDir, "welcome_message.wav")
         val withHall = File(ctx.cacheDir, "welcome_message_hall.wav")
         val gen = generation
@@ -431,7 +433,7 @@ object WelcomePlayer {
             override fun onDone(utteranceId: String?) {
                 if (utteranceId != SYNTH_ID) return
                 // Runs on a TTS background thread: fine for the echo processing.
-                val ok = WelcomeStore.state.value.cinematic && CinematicVoice.addHall(raw, withHall)
+                val ok = CinematicVoice.process(raw, withHall, hall = WelcomeStore.state.value.cinematic)
                 main.post { if (gen == generation) playVoice(if (ok) withHall else raw) }
             }
             @Deprecated("Deprecated in Java")

@@ -6,23 +6,23 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Gives the spoken welcome message a big "concert hall" feel: a stereo hall echo
- * (Schroeder/Freeverb style) with slightly different reflections left and right,
- * so the voice sounds wide and spacious in the car.
+ * Turns the phone's text-to-speech voice into an "advertisement announcer" voice:
+ * extra chest bass, a little less boxiness, more clarity, and smoothing (compression)
+ * so it sounds close and even. Optionally adds a light stereo hall echo.
  * Works on the 16-bit WAV that Android text-to-speech writes.
  */
 object CinematicVoice {
 
-    private const val TAIL_SECONDS = 1.8f
+    private const val TAIL_SECONDS = 1.6f
     private const val DRY = 0.85f
-    private const val WET = 0.4f
+    private const val WET = 0.3f
 
     /** Returns false if the input couldn't be read; then just play the plain voice. */
-    fun addHall(input: File, output: File): Boolean = try {
+    fun process(input: File, output: File, hall: Boolean): Boolean = try {
         val wav = readWav(input) ?: return false
         val sr = wav.sampleRate
-        val mono = wav.mono
-        val total = mono.size + (TAIL_SECONDS * sr).toInt()
+        val mono = announcer(wav.mono, sr)
+        val total = mono.size + if (hall) (TAIL_SECONDS * sr).toInt() else 0
         val x = FloatArray(total).also { System.arraycopy(mono, 0, it, 0, mono.size) }
 
         val left = reverb(x, sr, spread = 0)
@@ -36,8 +36,9 @@ object CinematicVoice {
         for (i in 0 until total) {
             val wl = if (i >= preDelay) left[i - preDelay] else 0f
             val wr = if (i >= preDelay) right[i - preDelay] else 0f
-            mixL[i] = DRY * x[i] + WET * wl
-            mixR[i] = DRY * x[i] + WET * wr
+            val wet = if (hall) WET else 0f
+            mixL[i] = DRY * x[i] + wet * wl
+            mixR[i] = DRY * x[i] + wet * wr
             peak = maxOf(peak, kotlin.math.abs(mixL[i]), kotlin.math.abs(mixR[i]))
         }
         val gain = 0.9f / peak
@@ -49,6 +50,71 @@ object CinematicVoice {
         true
     } catch (e: Exception) {
         false
+    }
+
+    // ---------------------------------------------------------------- announcer voice
+
+    private fun announcer(x: FloatArray, sr: Int): FloatArray {
+        var y = biquad(x, lowShelf(170.0, 6.0, sr))       // chest bass
+        y = biquad(y, peaking(350.0, -2.5, 1.2, sr))      // less boxy
+        y = biquad(y, peaking(3000.0, 3.0, 0.9, sr))      // clarity
+        return compress(y, sr, thresholdDb = -20f, ratio = 3f)
+    }
+
+    private class Coeffs(val b0: Double, val b1: Double, val b2: Double, val a1: Double, val a2: Double)
+
+    private fun lowShelf(f0: Double, db: Double, sr: Int): Coeffs {
+        val a = Math.pow(10.0, db / 40)
+        val w = 2 * Math.PI * f0 / sr
+        val c = Math.cos(w)
+        val alpha = Math.sin(w) / 2 * Math.sqrt(2.0)
+        val sa = 2 * Math.sqrt(a) * alpha
+        val a0 = (a + 1) + (a - 1) * c + sa
+        return Coeffs(
+            a * ((a + 1) - (a - 1) * c + sa) / a0,
+            2 * a * ((a - 1) - (a + 1) * c) / a0,
+            a * ((a + 1) - (a - 1) * c - sa) / a0,
+            -2 * ((a - 1) + (a + 1) * c) / a0,
+            ((a + 1) + (a - 1) * c - sa) / a0,
+        )
+    }
+
+    private fun peaking(f0: Double, db: Double, q: Double, sr: Int): Coeffs {
+        val a = Math.pow(10.0, db / 40)
+        val w = 2 * Math.PI * f0 / sr
+        val c = Math.cos(w)
+        val alpha = Math.sin(w) / (2 * q)
+        val a0 = 1 + alpha / a
+        return Coeffs((1 + alpha * a) / a0, -2 * c / a0, (1 - alpha * a) / a0, -2 * c / a0, (1 - alpha / a) / a0)
+    }
+
+    private fun biquad(x: FloatArray, k: Coeffs): FloatArray {
+        val y = FloatArray(x.size)
+        var x1 = 0.0; var x2 = 0.0; var y1 = 0.0; var y2 = 0.0
+        for (i in x.indices) {
+            val v = x[i].toDouble()
+            val out = k.b0 * v + k.b1 * x1 + k.b2 * x2 - k.a1 * y1 - k.a2 * y2
+            x2 = x1; x1 = v; y2 = y1; y1 = out
+            y[i] = out.toFloat()
+        }
+        return y
+    }
+
+    private fun compress(x: FloatArray, sr: Int, thresholdDb: Float, ratio: Float): FloatArray {
+        var peak = 1e-6f
+        for (v in x) peak = maxOf(peak, kotlin.math.abs(v))
+        val thr = Math.pow(10.0, thresholdDb / 20.0).toFloat() * peak / 0.5f
+        val att = Math.exp(-1.0 / (0.005 * sr)).toFloat()
+        val rel = Math.exp(-1.0 / (0.12 * sr)).toFloat()
+        var env = 0f
+        val y = FloatArray(x.size)
+        for (i in x.indices) {
+            val lv = kotlin.math.abs(x[i])
+            env = if (lv > env) att * env + (1 - att) * lv else rel * env + (1 - rel) * lv
+            val g = if (env > thr) (thr * Math.pow((env / thr).toDouble(), 1.0 / ratio).toFloat()) / env else 1f
+            y[i] = x[i] * g
+        }
+        return y
     }
 
     // ---------------------------------------------------------------- reverb
