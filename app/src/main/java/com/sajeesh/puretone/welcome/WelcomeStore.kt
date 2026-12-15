@@ -18,7 +18,7 @@ data class WelcomeState(
     /** Say "Ladies and gentlemen, we will now listen to the travel dua" first, like on the plane. */
     val airlineIntro: Boolean = true,
     /** Dua loudness as a % of the current system/car volume (only while the dua plays). */
-    val volumePercent: Int = 60,
+    val volumePercent: Int = 80,
     /** Spoken in English after the dua. */
     val messageEnabled: Boolean = true,
     val messageText: String = WelcomeStore.DEFAULT_MESSAGE,
@@ -29,6 +29,8 @@ data class WelcomeState(
     val carName: String? = null,
     /** English voice for the welcome note (null = a male voice automatically). */
     val englishVoiceName: String? = null,
+    /** Say the outside temperature and conditions in the start-up announcement. */
+    val weatherEnabled: Boolean = true,
 )
 
 data class WelcomeEvent(val time: Long, val text: String)
@@ -92,7 +94,7 @@ object WelcomeStore {
                 audioName = p.getString("audioName", null),
                 voiceName = p.getString("voiceName", null),
                 airlineIntro = p.getBoolean("airlineIntro", true),
-                volumePercent = p.getInt("volumePercentV2", 60),
+                volumePercent = p.getInt("volumePercentV3", 80),
                 messageEnabled = p.getBoolean("messageEnabled", true),
                 messageText = (p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE)
                     .let { if (it.trim() in OLD_DEFAULT_MESSAGES) DEFAULT_MESSAGE else it },
@@ -100,6 +102,7 @@ object WelcomeStore {
                 carAddress = p.getString("myCarAddress", null),
                 carName = p.getString("myCarName", null),
                 englishVoiceName = p.getString("englishVoice", null),
+                weatherEnabled = p.getBoolean("weatherEnabled", true),
             )
             _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
             _log.value = p.getString("log", null)
@@ -142,13 +145,14 @@ object WelcomeStore {
             ?.putString("audioName", newState.audioName)
             ?.putString("voiceName", newState.voiceName)
             ?.putBoolean("airlineIntro", newState.airlineIntro)
-            ?.putInt("volumePercentV2", newState.volumePercent)
+            ?.putInt("volumePercentV3", newState.volumePercent)
             ?.putBoolean("messageEnabled", newState.messageEnabled)
             ?.putString("messageText", newState.messageText)
             ?.putBoolean("cinematic", newState.cinematic)
             ?.putString("myCarAddress", newState.carAddress)
             ?.putString("myCarName", newState.carName)
             ?.putString("englishVoice", newState.englishVoiceName)
+            ?.putBoolean("weatherEnabled", newState.weatherEnabled)
             ?.apply()
     }
 
@@ -163,6 +167,20 @@ object WelcomeStore {
     fun setMessageEnabled(on: Boolean) = save(_state.value.copy(messageEnabled = on))
 
     fun setMessageText(text: String) = save(_state.value.copy(messageText = text))
+
+    fun setWeatherEnabled(on: Boolean) = save(_state.value.copy(weatherEnabled = on))
+
+    /** Last known phone location (for weather), saved while the app is open. */
+    fun setLocation(lat: Double, lon: Double) {
+        prefs?.edit()?.putString("lat", lat.toString())?.putString("lon", lon.toString())?.apply()
+    }
+
+    fun location(): Pair<Double, Double>? {
+        val p = prefs ?: return null
+        val lat = p.getString("lat", null)?.toDoubleOrNull() ?: return null
+        val lon = p.getString("lon", null)?.toDoubleOrNull() ?: return null
+        return lat to lon
+    }
 
     fun setEnglishVoice(name: String?) = save(_state.value.copy(englishVoiceName = name))
 

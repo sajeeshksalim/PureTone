@@ -315,14 +315,15 @@ object WelcomePlayer {
 
     // ------------------------------------------------ cinematic welcome message after the dua
     //
-    // Premium welcome: an original music bed (res/raw/welcome_music.m4a, ~18 s: bell chime,
-    // warm G-minor chords, high shimmer, closing sparkle). The welcome note is spoken over it
-    // in English with a light hall echo; the music dips under the voice and fades out after it.
+    // Start-up announcement: an original tech start-up sound (res/raw/startup.m4a: power-on,
+    // data blips, rising scan tone, lock-in chime, then a soft hum with UI beeps). The
+    // flight-style announcement (greeting, welcome, weather, seat belt, safe journey) is
+    // spoken over the hum, which fades out after it.
 
-    private const val VOICE_OFFSET_MS = 3000L // after the opening chime
-    private const val DUCK_GAIN = 0.38f        // music level under the voice
-    private const val OUTRO_GAIN = 0.7f
-    private const val OUTRO_FADE_MS = 3500L
+    private const val VOICE_OFFSET_MS = 4800L // after the start-up "lock-in" chime
+    private const val DUCK_GAIN = 0.8f         // the hum bed is already soft
+    private const val OUTRO_GAIN = 0.9f
+    private const val OUTRO_FADE_MS = 2500L
     private var musicGain = 1f
 
     /** "{greeting}" in the message becomes Good morning / Good afternoon / Good evening. */
@@ -356,15 +357,36 @@ object WelcomePlayer {
     private fun onDuaDone() {
         val ctx = appContext
         val st = WelcomeStore.state.value
-        val text = st.messageText.trim()
-        if (ctx == null || !st.messageEnabled || text.isEmpty()) {
+        if (ctx == null || !st.messageEnabled) {
             finish(null)
             return
         }
-        releaseSources() // keep audio focus, so music stays paused until the message ends
+        val pieces = Announcer.pieces(Weather.fresh, st.weatherEnabled)
+        val text = Announcer.sentence(pieces)
+        releaseSources() // keep audio focus, so music stays paused until the announcement ends
         introDone = !st.cinematic
         voiceDone = false
         if (st.cinematic) startIntro(ctx)
+
+        // The announcer recordings, if they're in the app; otherwise the phone's voice.
+        if (Announcer.hasRecordings(ctx, pieces)) {
+            val gen = generation
+            val joined = File(ctx.cacheDir, "announcement.wav")
+            val finalFile = File(ctx.cacheDir, "announcement_fx.wav")
+            Thread {
+                val ok = Announcer.build(ctx, pieces, joined)
+                val fx = ok && CinematicVoice.process(joined, finalFile, hall = st.cinematic, eq = false)
+                main.post {
+                    if (gen != generation) return@post
+                    when {
+                        fx -> playVoice(finalFile)
+                        ok -> playVoice(joined)
+                        else -> { voiceDone = true; maybeFinish() }
+                    }
+                }
+            }.start()
+            return
+        }
         var engine: TextToSpeech? = null
         engine = TextToSpeech(ctx) { status -> main.post { onMessageTtsReady(engine, status, text) } }
         tts = engine
@@ -375,7 +397,7 @@ object WelcomePlayer {
             val mp = MediaPlayer()
             introPlayer = mp
             mp.setAudioAttributes(attributes)
-            mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.welcome_music}"))
+            mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.startup}"))
             musicGain = 1f
             mp.setVolume(volume, volume)
             mp.setOnPreparedListener { it.start() }

@@ -51,12 +51,15 @@ Android Auto hides apps that were not installed from the Play Store, so:
 2. Tap **Allow** next to *Battery: Unrestricted* (needed so PureTone can wake up by itself).
 3. Sound: the **Airline recording** (Saudi airline travel dua, built in) plays by default.
    You can also pick **Phone voice** (Arabic text-to-speech, airline style) or **Choose a file…**.
-   **Dua volume** (default: media volume set to 60% while the dua plays, then restored) and a
-   **welcome note after the dua** (default "Welcome to GMC. All systems are ready. Please fasten your seat belt. Sit back, relax,
-   and enjoy the drive. Wishing you a safe journey." — deep announcer-style male voice) are adjustable; you can add {greeting}, which becomes
-   Good morning / afternoon / evening. With **Premium music** on, an original music bed
-   (`res/raw/welcome_music.m4a`, made by `tools/make_welcome_music.py`) opens with a chime, dips under the
-   voice and fades out after it. Pick the English voice and try it with **Hear welcome note only**.
+   **Volume** (default 80%): the media volume is set to this level for the dua and announcement, then restored.
+   **Start-up announcement** after the dua, flight-style: an original tech start-up sound
+   (`res/raw/startup.m4a`, made by `tools/make_startup_sound.py`), then
+   "Good morning/afternoon/evening. Welcome to GMC Acadia AT4. All systems are online. The outside
+   temperature is 24 degrees Celsius, with clear skies. Please fasten your seat belt. Sit back, relax, and
+   enjoy the drive. Wishing you a safe journey." Weather comes from Open-Meteo (free) for the phone's last
+   known location (Al Jubail if none). Announcer recordings go in `app/src/main/assets/announcer/`
+   (one 16-bit mono WAV per piece: greet_morning, welcome, systems_online, temp_is, n5…n52, degrees,
+   w_clear…, seatbelt, relax, safe_journey); until they are there, the phone's voice is used.
 4. **Test** section: *Play on phone* (hear it now), *Test in car now* (plays through the car
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.

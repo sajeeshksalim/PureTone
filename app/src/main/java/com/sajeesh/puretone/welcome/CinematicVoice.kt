@@ -18,10 +18,10 @@ object CinematicVoice {
     private const val WET = 0.3f
 
     /** Returns false if the input couldn't be read; then just play the plain voice. */
-    fun process(input: File, output: File, hall: Boolean): Boolean = try {
+    fun process(input: File, output: File, hall: Boolean, eq: Boolean = true): Boolean = try {
         val wav = readWav(input) ?: return false
         val sr = wav.sampleRate
-        val mono = announcer(wav.mono, sr)
+        val mono = if (eq) announcer(wav.mono, sr) else wav.mono
         val total = mono.size + if (hall) (TAIL_SECONDS * sr).toInt() else 0
         val x = FloatArray(total).also { System.arraycopy(mono, 0, it, 0, mono.size) }
 

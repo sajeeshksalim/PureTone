@@ -65,6 +65,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.sajeesh.puretone.welcome.Announcer
+import com.sajeesh.puretone.welcome.Weather
 import com.sajeesh.puretone.welcome.WelcomePlayer
 import com.sajeesh.puretone.welcome.WelcomeService
 import com.sajeesh.puretone.welcome.WelcomeStore
@@ -86,6 +88,16 @@ fun CarScreen(modifier: Modifier = Modifier) {
     var voices by remember { mutableStateOf<List<WelcomePlayer.VoiceOption>?>(null) }
     var englishVoices by remember { mutableStateOf<List<WelcomePlayer.VoiceOption>?>(null) }
     LaunchedEffect(Unit) { WelcomePlayer.loadEnglishVoiceOptions(context) { englishVoices = it } }
+    var weatherNow by remember { mutableStateOf(Weather.fresh) }
+    var locationOk by remember { mutableStateOf(Weather.hasLocationPermission(context)) }
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    fun refreshWeather() = Weather.prefetch(context) { w -> mainHandler.post { if (w != null) weatherNow = w } }
+    LaunchedEffect(Unit) { refreshWeather() }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        locationOk = Weather.hasLocationPermission(context)
+        refreshWeather()
+    }
+    val hasRecordings = remember { Announcer.hasRecordings(context, Announcer.pieces(null, false)) }
     var carChoices by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) { WelcomePlayer.loadVoiceOptions(context) { voices = it } }
 
@@ -330,11 +342,11 @@ fun CarScreen(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Dua volume", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text("Volume", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("${welcome.volumePercent}%", color = Pt.Teal, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
             Text(
-                "The volume is set to this level while the dua and welcome note play, then goes back to where it was.",
+                "Set to this level while the dua and announcement play, then back to where it was.",
                 color = Pt.TextDim, fontSize = 12.sp
             )
             var sliderValue by remember(welcome.volumePercent) { mutableStateOf(welcome.volumePercent.toFloat()) }
@@ -356,8 +368,8 @@ fun CarScreen(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Message after the dua", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text("Spoken in English, same volume as the dua", color = Pt.TextDim, fontSize = 12.sp)
+                    Text("Start-up announcement", color = Pt.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("After the dua, like a flight announcement", color = Pt.TextDim, fontSize = 12.sp)
                 }
                 Switch(
                     checked = welcome.messageEnabled,
@@ -373,8 +385,8 @@ fun CarScreen(modifier: Modifier = Modifier) {
             if (welcome.messageEnabled) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Premium music", color = Pt.Text, fontSize = 14.sp)
-                        Text("Chime and soft cinematic music under the voice, with a light hall echo", color = Pt.TextDim, fontSize = 12.sp)
+                        Text("Start-up sound", color = Pt.Text, fontSize = 14.sp)
+                        Text("Tech power-on, scan tone and chime, then a soft hum under the voice", color = Pt.TextDim, fontSize = 12.sp)
                     }
                     Switch(
                         checked = welcome.cinematic,
@@ -387,11 +399,30 @@ fun CarScreen(modifier: Modifier = Modifier) {
                         ),
                     )
                 }
-                BasicTextField(
-                    value = welcome.messageText,
-                    onValueChange = { WelcomeStore.setMessageText(it) },
-                    textStyle = TextStyle(color = Pt.Text, fontSize = 14.sp),
-                    cursorBrush = SolidColor(Pt.Teal),
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Outside weather", color = Pt.Text, fontSize = 14.sp)
+                        Text(
+                            weatherNow?.let { "Now: ${it.tempC}°C" } ?: "Temperature and conditions where you are",
+                            color = Pt.TextDim, fontSize = 12.sp
+                        )
+                    }
+                    Switch(
+                        checked = welcome.weatherEnabled,
+                        onCheckedChange = { WelcomeStore.setWeatherEnabled(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Pt.Bg1,
+                            checkedTrackColor = Pt.Teal,
+                            uncheckedThumbColor = Pt.TextDim,
+                            uncheckedTrackColor = Color(0x22FFFFFF),
+                        ),
+                    )
+                }
+
+                // What will be said next time
+                Text(
+                    "\u201C" + Announcer.sentence(Announcer.pieces(weatherNow, welcome.weatherEnabled)) + "\u201D",
+                    color = Pt.Text, fontSize = 13.sp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
@@ -399,40 +430,34 @@ fun CarScreen(modifier: Modifier = Modifier) {
                         .border(1.dp, Pt.GlassBorder, RoundedCornerShape(14.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 )
-                if (welcome.messageText.trim() != WelcomeStore.DEFAULT_MESSAGE) {
+
+                if (!hasRecordings) {
                     Text(
-                        "Reset to: \"${WelcomeStore.DEFAULT_MESSAGE}\"",
-                        color = Pt.TextDim, fontSize = 12.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .clickable { WelcomeStore.setMessageText(WelcomeStore.DEFAULT_MESSAGE) }
-                            .padding(vertical = 4.dp)
+                        "Announcer recordings not added yet: the phone's voice is used for now.",
+                        color = Pt.Pink, fontSize = 12.sp
                     )
-                }
-                Text(
-                    "Tip: {greeting} becomes Good morning / Good afternoon / Good evening.",
-                    color = Pt.TextDim, fontSize = 12.sp
-                )
-                Text("Voice", color = Pt.Text, fontSize = 14.sp)
-                val ev = englishVoices
-                when {
-                    ev == null -> Text("Loading voices…", color = Pt.TextDim, fontSize = 12.sp)
-                    ev.isEmpty() -> Text("Using the phone's default English voice.", color = Pt.TextDim, fontSize = 12.sp)
-                    else -> FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val sel = welcome.englishVoiceName ?: ""
-                        PillButton("Auto (male)", primary = sel.isEmpty()) {
-                            WelcomeStore.setEnglishVoice(null); previewNote()
-                        }
-                        ev.forEach { v ->
-                            PillButton(v.label, primary = v.name == sel) {
-                                WelcomeStore.setEnglishVoice(v.name); previewNote()
+                    Text("Phone voice", color = Pt.Text, fontSize = 14.sp)
+                    val ev = englishVoices
+                    when {
+                        ev == null -> Text("Loading voices…", color = Pt.TextDim, fontSize = 12.sp)
+                        ev.isEmpty() -> Text("Using the phone's default English voice.", color = Pt.TextDim, fontSize = 12.sp)
+                        else -> FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val sel = welcome.englishVoiceName ?: ""
+                            PillButton("Auto (male)", primary = sel.isEmpty()) {
+                                WelcomeStore.setEnglishVoice(null); previewNote()
+                            }
+                            ev.forEach { v ->
+                                PillButton(v.label, primary = v.name == sel) {
+                                    WelcomeStore.setEnglishVoice(v.name); previewNote()
+                                }
                             }
                         }
                     }
                 }
-                PillButton(if (testing) "■  Stop" else "▶  Hear welcome note only", primary = !testing) {
+                PillButton(if (testing) "■  Stop" else "▶  Hear announcement only", primary = !testing) {
                     if (testing) { WelcomePlayer.stop(); testing = false } else previewNote()
                 }
             }
@@ -465,6 +490,13 @@ fun CarScreen(modifier: Modifier = Modifier) {
                 title = "Nearby devices (Bluetooth)",
                 detail = "So PureTone knows when your phone connects to the car.",
                 onFix = { askBluetooth() },
+            )
+            SetupRow(
+                done = locationOk,
+                title = "Location (for weather)",
+                detail = if (locationOk) "Weather is for where you are."
+                else "Optional. Without it, the weather is for Al Jubail.",
+                onFix = { locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
             )
             SetupRow(
                 done = backgroundOk,
