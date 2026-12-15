@@ -11,6 +11,8 @@ Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or
 - Presets: Flat, Car Clarity, Bass Boost, Treble Boost, V-Shape, Vocal, Rock, Pop, Classical, Arabic / Indian
 - Two EQ buttons on the Android Auto player screen: **EQ on/off** and **Next preset**
 - Shows the real file quality on the phone, e.g. `FLAC · 24-bit · 96 kHz`
+- **Search** (🔍 on the Library screen): songs, artists and albums as you type; tap a result to
+  play through all matches. Android Auto search and "Play … on PureTone" voice search also work
 - Gapless playback, shuffle, repeat, resume where you left off, voice "Play … on PureTone"
 - **Car welcome dua**: when Android Auto connects, plays the full travel dua (*Allahu akbar… Subhanalladhi sakhkhara lana hadha…*)
   through the car speakers (your own recitation file, or the phone's Arabic voice)

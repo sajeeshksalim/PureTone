@@ -20,9 +20,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
@@ -42,8 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +65,7 @@ import com.sajeesh.puretone.library.MusicLibrary
 import com.sajeesh.puretone.library.Track
 import com.sajeesh.puretone.library.isLossless
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private data class Tab(val id: String, val label: String)
@@ -67,6 +79,14 @@ private val TABS = listOf(
 )
 
 private data class Level(val id: String, val title: String)
+
+private data class SearchResults(
+    val songs: List<Track> = emptyList(),
+    val artists: List<MediaItem> = emptyList(),
+    val albums: List<MediaItem> = emptyList(),
+) {
+    val isEmpty get() = songs.isEmpty() && artists.isEmpty() && albums.isEmpty()
+}
 
 @Composable
 fun LibraryScreen(
@@ -88,6 +108,29 @@ fun LibraryScreen(
     var folders by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf(SearchResults()) }
+    val showSearch = searching && stack.isEmpty()
+
+    LaunchedEffect(query, searching, refresh, reloadKey, hasPermission) {
+        val q = query.trim()
+        if (!searching || q.isEmpty()) {
+            results = SearchResults()
+            return@LaunchedEffect
+        }
+        delay(200) // wait until typing pauses
+        val lower = q.lowercase()
+        results = withContext(Dispatchers.IO) {
+            fun matches(item: MediaItem) = item.mediaMetadata.title?.toString()?.lowercase()?.contains(lower) == true
+            SearchResults(
+                songs = MusicLibrary.search(context, q),
+                artists = MusicLibrary.children(context, MusicLibrary.ARTISTS).filter(::matches),
+                albums = MusicLibrary.children(context, MusicLibrary.ALBUMS).filter(::matches),
+            )
+        }
+    }
+
     LaunchedEffect(currentId, refresh, reloadKey, hasPermission) {
         loading = true
         val trackList = isTrackList
@@ -100,7 +143,10 @@ fun LibraryScreen(
         loading = false
     }
 
-    BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
+    BackHandler(enabled = stack.isNotEmpty() || searching) {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+        else { searching = false; query = "" }
+    }
 
     Column(modifier.fillMaxSize()) {
         // Header
@@ -119,9 +165,20 @@ fun LibraryScreen(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            if (isTrackList && tracks.isNotEmpty()) {
+            if (!showSearch && isTrackList && tracks.isNotEmpty()) {
                 IconButton(onClick = { player.shuffleAll(currentId) }) {
                     Icon(Icons.Filled.Shuffle, "Shuffle", tint = Pt.Teal)
+                }
+            }
+            if (stack.isEmpty()) {
+                IconButton(onClick = {
+                    if (searching) { searching = false; query = "" } else searching = true
+                }) {
+                    Icon(
+                        if (searching) Icons.Filled.Close else Icons.Filled.Search,
+                        if (searching) "Close search" else "Search",
+                        tint = if (searching) Pt.Teal else Pt.Text
+                    )
                 }
             }
             IconButton(onClick = { MusicLibrary.invalidate(); refresh++ }) {
@@ -129,7 +186,9 @@ fun LibraryScreen(
             }
         }
 
-        if (stack.isEmpty()) {
+        if (showSearch) {
+            SearchBar(query) { query = it }
+        } else if (stack.isEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -156,6 +215,40 @@ fun LibraryScreen(
 
         when {
             !hasPermission -> PermissionCard(onRequestPermission)
+            showSearch -> when {
+                query.isBlank() -> EmptyCard("Type a song, artist or album name.")
+                results.isEmpty -> EmptyCard("No matches for \"${query.trim()}\".")
+                else -> LazyColumn(
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 170.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (results.artists.isNotEmpty()) {
+                        item(key = "h_artists") { SectionHeader("Artists") }
+                        items(results.artists, key = { "a_" + it.mediaId }) { item ->
+                            val md = item.mediaMetadata
+                            FolderRow(Icons.Filled.Person, md.title?.toString() ?: "", md.subtitle?.toString()) {
+                                stack.add(Level(item.mediaId, md.title?.toString() ?: ""))
+                            }
+                        }
+                    }
+                    if (results.albums.isNotEmpty()) {
+                        item(key = "h_albums") { SectionHeader("Albums") }
+                        items(results.albums, key = { "b_" + it.mediaId }) { item ->
+                            val md = item.mediaMetadata
+                            FolderRow(Icons.Filled.Album, md.title?.toString() ?: "", md.subtitle?.toString()) {
+                                stack.add(Level(item.mediaId, md.title?.toString() ?: ""))
+                            }
+                        }
+                    }
+                    if (results.songs.isNotEmpty()) {
+                        item(key = "h_songs") { SectionHeader("Songs · ${results.songs.size}") }
+                        val listId = MusicLibrary.searchListId(query)
+                        items(results.songs, key = { "s_" + it.id }) { t ->
+                            TrackRow(t, playing = player.currentTrackId == t.id) { player.play(t, listId) }
+                        }
+                    }
+                }
+            }
             !loading && isTrackList && tracks.isEmpty() -> EmptyCard(
                 if (currentId == MusicLibrary.LOSSLESS) "No FLAC / WAV / ALAC files found yet.\nCopy them into your phone's Music folder."
                 else "No songs found.\nCopy music into your phone's Music folder, then tap ⟳."
@@ -186,6 +279,54 @@ fun LibraryScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SearchBar(query: String, onChange: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(
+        Modifier
+            .padding(horizontal = 18.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(Pt.Glass)
+            .border(1.dp, Pt.GlassBorder, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.Search, null, tint = Pt.TextDim, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) Text("Songs, artists, albums", color = Pt.TextDim, fontSize = 15.sp)
+            BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Pt.Text, fontSize = 15.sp),
+                cursorBrush = SolidColor(Pt.Teal),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+            )
+        }
+        if (query.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                Icons.Filled.Close, "Clear", tint = Pt.TextDim,
+                modifier = Modifier.size(20.dp).clip(RoundedCornerShape(50)).clickable { onChange("") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text, color = Pt.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 2.dp)
+    )
 }
 
 @Composable

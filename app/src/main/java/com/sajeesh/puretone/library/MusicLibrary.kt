@@ -156,9 +156,15 @@ object MusicLibrary {
                 val path = parentId.removePrefix("folder:")
                 all.filter { it.folder == path }.sortedBy { it.fileName.lowercase() }
             }
+            parentId.startsWith(SEARCH_PREFIX) -> search(context, parentId.removePrefix(SEARCH_PREFIX))
             else -> emptyList()
         }
     }
+
+    /** List id for search results, so tapping a result plays through all matches. */
+    const val SEARCH_PREFIX = "search:"
+
+    fun searchListId(query: String) = SEARCH_PREFIX + query.trim().replace("|", " ")
 
     fun search(context: Context, query: String): List<Track> {
         val q = query.trim().lowercase()
