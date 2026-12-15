@@ -315,8 +315,8 @@ object WelcomePlayer {
 
     // ------------------------------------------------ cinematic welcome message after the dua
     //
-    // Start-up announcement: an original tech start-up sound (res/raw/startup.m4a: power-on,
-    // data blips, rising scan tone, lock-in chime, then a soft hum with UI beeps). The
+    // Start-up announcement: res/raw/startup.m4a = the start-up part (0-4.6 s) of the owner's
+    // JARVIS start-up clip, then a soft hum with UI beeps under the voice. The
     // flight-style announcement (greeting, welcome, weather, seat belt, safe journey) is
     // spoken over the hum, which fades out after it.
 
