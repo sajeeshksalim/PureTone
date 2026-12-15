@@ -27,6 +27,8 @@ data class WelcomeState(
     /** The only car the welcome works in (Bluetooth address + name). Null = not chosen yet. */
     val carAddress: String? = null,
     val carName: String? = null,
+    /** English voice for the welcome note (null = a male voice automatically). */
+    val englishVoiceName: String? = null,
 )
 
 data class WelcomeEvent(val time: Long, val text: String)
@@ -43,7 +45,10 @@ object WelcomeStore {
     const val SOURCE_AIRLINE = "airline"
     const val SOURCE_VOICE = "voice"
     const val SOURCE_FILE = "file"
-    const val DEFAULT_MESSAGE = "Welcome to the world of GMC. Have a safe journey."
+    const val DEFAULT_MESSAGE =
+        "{greeting}, Sajeesh. Welcome to your GMC Acadia AT4. All systems are ready. " +
+            "Sit back, relax, and enjoy the drive. Have a safe journey."
+    private const val OLD_DEFAULT_MESSAGE = "Welcome to the world of GMC. Have a safe journey."
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
     const val IDLE_RESET_MS = 5 * 60 * 60 * 1000L
@@ -76,10 +81,12 @@ object WelcomeStore {
                 airlineIntro = p.getBoolean("airlineIntro", true),
                 volumePercent = p.getInt("volumePercent", 35),
                 messageEnabled = p.getBoolean("messageEnabled", true),
-                messageText = p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE,
+                messageText = (p.getString("messageText", DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE)
+                    .let { if (it.trim() == OLD_DEFAULT_MESSAGE) DEFAULT_MESSAGE else it },
                 cinematic = p.getBoolean("cinematic", true),
                 carAddress = p.getString("myCarAddress", null),
                 carName = p.getString("myCarName", null),
+                englishVoiceName = p.getString("englishVoice", null),
             )
             _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
             _log.value = p.getString("log", null)
@@ -128,6 +135,7 @@ object WelcomeStore {
             ?.putBoolean("cinematic", newState.cinematic)
             ?.putString("myCarAddress", newState.carAddress)
             ?.putString("myCarName", newState.carName)
+            ?.putString("englishVoice", newState.englishVoiceName)
             ?.apply()
     }
 
@@ -142,6 +150,8 @@ object WelcomeStore {
     fun setMessageEnabled(on: Boolean) = save(_state.value.copy(messageEnabled = on))
 
     fun setMessageText(text: String) = save(_state.value.copy(messageText = text))
+
+    fun setEnglishVoice(name: String?) = save(_state.value.copy(englishVoiceName = name))
 
     fun setCinematic(on: Boolean) = save(_state.value.copy(cinematic = on))
 

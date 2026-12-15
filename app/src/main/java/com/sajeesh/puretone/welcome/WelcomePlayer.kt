@@ -112,7 +112,25 @@ object WelcomePlayer {
     val isPlaying: Boolean get() = mediaPlayer != null || tts != null
 
     /** [onDone] receives null when it played, or a short message if it could not play. */
+    /** Plays only the welcome note (music + voice), for trying voices quickly. */
+    fun playMessageOnly(context: Context, onDone: (String?) -> Unit = {}) {
+        begin(context, onDone)
+        onDuaDone()
+    }
+
     fun play(context: Context, onDone: (String?) -> Unit = {}) {
+        val app = begin(context, onDone)
+        val st = WelcomeStore.state.value
+        if (st.source == WelcomeStore.SOURCE_VOICE) {
+            speak(app)
+            return
+        }
+        if (st.source == WelcomeStore.SOURCE_FILE && st.audioUri != null && playFile(app, Uri.parse(st.audioUri))) return
+        if (playFile(app, airlineRecording(app))) return
+        speak(app)
+    }
+
+    private fun begin(context: Context, onDone: (String?) -> Unit): Context {
         stop()
         generation++
         val app = context.applicationContext
@@ -128,15 +146,7 @@ object WelcomePlayer {
             .build()
         focus = request
         am?.requestAudioFocus(request)
-
-        val st = WelcomeStore.state.value
-        if (st.source == WelcomeStore.SOURCE_VOICE) {
-            speak(app)
-            return
-        }
-        if (st.source == WelcomeStore.SOURCE_FILE && st.audioUri != null && playFile(app, Uri.parse(st.audioUri))) return
-        if (playFile(app, airlineRecording(app))) return
-        speak(app)
+        return app
     }
 
     /** The Saudi airline travel-dua recording built into the app (res/raw/dua_safar.m4a). */
@@ -276,10 +286,42 @@ object WelcomePlayer {
 
     // ------------------------------------------------ cinematic welcome message after the dua
     //
-    // A deep swell builds up and lands in a big boom (res/raw/welcome_intro.m4a, ~8.6 s).
-    // On its echo tail, the message is spoken in English with a wide concert-hall echo.
+    // Premium welcome: an original music bed (res/raw/welcome_music.m4a, ~18 s: bell chime,
+    // warm G-minor chords, high shimmer, closing sparkle). The welcome note is spoken over it
+    // in English with a light hall echo; the music dips under the voice and fades out after it.
 
-    private const val VOICE_OFFSET_MS = 4300L // just after the boom
+    private const val VOICE_OFFSET_MS = 3000L // after the opening chime
+    private const val DUCK_GAIN = 0.38f        // music level under the voice
+    private const val OUTRO_GAIN = 0.7f
+    private const val OUTRO_FADE_MS = 3500L
+    private var musicGain = 1f
+
+    /** "{greeting}" in the message becomes Good morning / Good afternoon / Good evening. */
+    private fun personalise(text: String): String {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greeting = when (hour) {
+            in 4..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            else -> "Good evening"
+        }
+        return text.replace("{greeting}", greeting, ignoreCase = true)
+    }
+
+    /** Smoothly moves the music level, then runs [then]. */
+    private fun rampMusic(to: Float, ms: Long, then: () -> Unit = {}) {
+        val mp = introPlayer ?: return then()
+        val gen = generation
+        val from = musicGain
+        val steps = (ms / 40L).coerceAtLeast(1L).toInt()
+        for (i in 1..steps) {
+            main.postDelayed({
+                if (gen != generation || introPlayer !== mp) return@postDelayed
+                musicGain = from + (to - from) * i / steps
+                try { mp.setVolume(volume * musicGain, volume * musicGain) } catch (_: Exception) { }
+                if (i == steps) then()
+            }, i * 40L)
+        }
+    }
     private const val SYNTH_ID = "welcome_message"
 
     private fun onDuaDone() {
@@ -304,7 +346,8 @@ object WelcomePlayer {
             val mp = MediaPlayer()
             introPlayer = mp
             mp.setAudioAttributes(attributes)
-            mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.welcome_intro}"))
+            mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.welcome_music}"))
+            musicGain = 1f
             mp.setVolume(volume, volume)
             mp.setOnPreparedListener { it.start() }
             mp.setOnCompletionListener { introDone = true; maybeFinish() }
@@ -319,11 +362,55 @@ object WelcomePlayer {
     }
 
     private fun setEnglish(t: TextToSpeech): Boolean {
+        var ok = false
         for (locale in listOf(Locale.US, Locale.UK, Locale.ENGLISH)) {
             val r = t.setLanguage(locale)
-            if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) return true
+            if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) { ok = true; break }
         }
-        return false
+        if (!ok) return false
+        // Prefer the chosen English voice, otherwise a deep male one, like an airline captain.
+        val voices = englishVoices(t)
+        val wanted = WelcomeStore.state.value.englishVoiceName
+        val v = voices.firstOrNull { it.name == wanted }
+            ?: voices.firstOrNull { looksMale(it) && !it.isNetworkConnectionRequired }
+        if (v != null) try { t.voice = v } catch (_: Exception) { }
+        return true
+    }
+
+    private fun englishVoices(t: TextToSpeech): List<Voice> = try {
+        t.voices.orEmpty()
+            .filter { it.locale.language == "en" }
+            .sortedWith(
+                compareBy<Voice>(
+                    { it.isNetworkConnectionRequired },
+                    { it.locale.country !in setOf("US", "GB") },
+                    { it.locale.country },
+                    { it.name },
+                )
+            )
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** English voices for the picker (main thread). */
+    fun loadEnglishVoiceOptions(context: Context, onResult: (List<VoiceOption>) -> Unit) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context.applicationContext) { status ->
+            main.post {
+                val t = engine
+                val list = if (status == TextToSpeech.SUCCESS && t != null) {
+                    englishVoices(t).filter { !it.isNetworkConnectionRequired }.take(12).mapIndexed { i, v ->
+                        val tags = buildList {
+                            if (looksMale(v)) add("male")
+                            if (v.locale.country.isNotEmpty()) add(v.locale.country)
+                        }
+                        VoiceOption(v.name, "Voice ${i + 1}" + if (tags.isEmpty()) "" else " · " + tags.joinToString(" · "))
+                    }
+                } else emptyList()
+                t?.shutdown()
+                onResult(list)
+            }
+        }
     }
 
     private fun onMessageTtsReady(t: TextToSpeech?, status: Int, text: String) {
@@ -334,8 +421,8 @@ object WelcomePlayer {
             maybeFinish()
             return
         }
-        t.setSpeechRate(0.88f)
-        t.setPitch(0.92f)
+        t.setSpeechRate(0.9f)
+        t.setPitch(0.86f)
         val raw = File(ctx.cacheDir, "welcome_message.wav")
         val withHall = File(ctx.cacheDir, "welcome_message_hall.wav")
         val gen = generation
@@ -352,7 +439,7 @@ object WelcomePlayer {
                 main.post { if (gen == generation) { voiceDone = true; maybeFinish() } }
             }
         })
-        if (t.synthesizeToFile(text, Bundle(), raw, SYNTH_ID) != TextToSpeech.SUCCESS) {
+        if (t.synthesizeToFile(personalise(text), Bundle(), raw, SYNTH_ID) != TextToSpeech.SUCCESS) {
             voiceDone = true
             maybeFinish()
         }
@@ -371,9 +458,12 @@ object WelcomePlayer {
                 mp.setAudioAttributes(attributes)
                 mp.setDataSource(file.path)
                 mp.setVolume(volume, volume)
-                mp.setOnPreparedListener { it.start() }
-                mp.setOnCompletionListener { voiceDone = true; maybeFinish() }
-                mp.setOnErrorListener { _, _, _ -> voiceDone = true; maybeFinish(); true }
+                mp.setOnPreparedListener {
+                    it.start()
+                    rampMusic(DUCK_GAIN, 500L) // dip the music under the voice
+                }
+                mp.setOnCompletionListener { onVoiceFinished() }
+                mp.setOnErrorListener { _, _, _ -> onVoiceFinished(); true }
                 mp.prepareAsync()
             } catch (e: Exception) {
                 voicePlayer?.release()
@@ -382,6 +472,21 @@ object WelcomePlayer {
                 maybeFinish()
             }
         }, wait)
+    }
+
+    /** Voice done: lift the music a little, then fade it out gracefully. */
+    private fun onVoiceFinished() {
+        voiceDone = true
+        if (introPlayer == null || introDone) {
+            maybeFinish()
+            return
+        }
+        rampMusic(OUTRO_GAIN, 500L) {
+            rampMusic(0f, OUTRO_FADE_MS) {
+                introDone = true
+                maybeFinish()
+            }
+        }
     }
 
     private fun maybeFinish() {

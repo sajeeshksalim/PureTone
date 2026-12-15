@@ -13,9 +13,9 @@ import java.nio.ByteOrder
  */
 object CinematicVoice {
 
-    private const val TAIL_SECONDS = 2.2f
+    private const val TAIL_SECONDS = 1.8f
     private const val DRY = 0.85f
-    private const val WET = 0.55f
+    private const val WET = 0.4f
 
     /** Returns false if the input couldn't be read; then just play the plain voice. */
     fun addHall(input: File, output: File): Boolean = try {

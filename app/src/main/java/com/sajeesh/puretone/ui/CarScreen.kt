@@ -84,8 +84,18 @@ fun CarScreen(modifier: Modifier = Modifier) {
     var backgroundOk by remember { mutableStateOf(isIgnoringBatteryOptimisation(context)) }
     var testing by remember { mutableStateOf(false) }
     var voices by remember { mutableStateOf<List<WelcomePlayer.VoiceOption>?>(null) }
+    var englishVoices by remember { mutableStateOf<List<WelcomePlayer.VoiceOption>?>(null) }
+    LaunchedEffect(Unit) { WelcomePlayer.loadEnglishVoiceOptions(context) { englishVoices = it } }
     var carChoices by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     LaunchedEffect(Unit) { WelcomePlayer.loadVoiceOptions(context) { voices = it } }
+
+    fun previewNote() {
+        testing = true
+        WelcomePlayer.playMessageOnly(context) { error ->
+            testing = false
+            if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+        }
+    }
 
     fun preview() {
         testing = true
@@ -363,8 +373,8 @@ fun CarScreen(modifier: Modifier = Modifier) {
             if (welcome.messageEnabled) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Cinematic sound", color = Pt.Text, fontSize = 14.sp)
-                        Text("Deep swell and boom, then the voice with a big hall echo", color = Pt.TextDim, fontSize = 12.sp)
+                        Text("Premium music", color = Pt.Text, fontSize = 14.sp)
+                        Text("Chime and soft cinematic music under the voice, with a light hall echo", color = Pt.TextDim, fontSize = 12.sp)
                     }
                     Switch(
                         checked = welcome.cinematic,
@@ -397,6 +407,33 @@ fun CarScreen(modifier: Modifier = Modifier) {
                             .clickable { WelcomeStore.setMessageText(WelcomeStore.DEFAULT_MESSAGE) }
                             .padding(vertical = 4.dp)
                     )
+                }
+                Text(
+                    "Tip: {greeting} becomes Good morning / Good afternoon / Good evening.",
+                    color = Pt.TextDim, fontSize = 12.sp
+                )
+                Text("Voice", color = Pt.Text, fontSize = 14.sp)
+                val ev = englishVoices
+                when {
+                    ev == null -> Text("Loading voices…", color = Pt.TextDim, fontSize = 12.sp)
+                    ev.isEmpty() -> Text("Using the phone's default English voice.", color = Pt.TextDim, fontSize = 12.sp)
+                    else -> FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val sel = welcome.englishVoiceName ?: ""
+                        PillButton("Auto (male)", primary = sel.isEmpty()) {
+                            WelcomeStore.setEnglishVoice(null); previewNote()
+                        }
+                        ev.forEach { v ->
+                            PillButton(v.label, primary = v.name == sel) {
+                                WelcomeStore.setEnglishVoice(v.name); previewNote()
+                            }
+                        }
+                    }
+                }
+                PillButton(if (testing) "■  Stop" else "▶  Hear welcome note only", primary = !testing) {
+                    if (testing) { WelcomePlayer.stop(); testing = false } else previewNote()
                 }
             }
         }
