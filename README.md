@@ -52,8 +52,7 @@ Android Auto hides apps that were not installed from the Play Store, so:
 3. Sound: the **Airline recording** (Saudi airline travel dua, built in) plays by default.
    You can also pick **Phone voice** (Arabic text-to-speech, airline style) or **Choose a file…**.
    **Dua volume** (default 35% of the car's current volume, only during the dua) and a
-   **welcome note after the dua** (default "{greeting}. Welcome to your GMC Acadia AT4. All systems are
-   ready. Sit back, relax, and enjoy the drive. Have a safe journey.") are adjustable; {greeting} becomes
+   **welcome note after the dua** (default "Welcome to GMC.") are adjustable; you can add {greeting}, which becomes
    Good morning / afternoon / evening. With **Premium music** on, an original music bed
    (`res/raw/welcome_music.m4a`, made by `tools/make_welcome_music.py`) opens with a chime, dips under the
    voice and fades out after it. Pick the English voice and try it with **Hear welcome note only**.
