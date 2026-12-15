@@ -52,8 +52,8 @@ tb=5.4
 while tb<26:
     k=rng.integers(2,5)
     for j in range(k):
-        add(blip(rng.choice(scale)*rng.choice([1,2]),0.022),tb+j*0.065,rng.uniform(0.1,0.9),0.06)
-    tb+=rng.uniform(1.8,3.2)
+        add(blip(rng.choice(scale)*rng.choice([1,2]),0.024),tb+j*0.06,rng.uniform(0.1,0.9),0.15)
+    tb+=rng.uniform(0.9,1.8)
 # small reverb for space
 irn=int(sr*1.6); ti=np.arange(irn)/sr
 def ir(seed):

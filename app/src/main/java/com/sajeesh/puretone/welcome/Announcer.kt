@@ -53,23 +53,23 @@ object Announcer {
     fun pieces(weather: WeatherNow?, includeWeather: Boolean): List<Piece> {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val greet = when (hour) {
-            in 4..11 -> Piece("greet_morning", "Good morning.", 380)
-            in 12..16 -> Piece("greet_afternoon", "Good afternoon.", 380)
-            else -> Piece("greet_evening", "Good evening.", 380)
+            in 4..11 -> Piece("greet_morning", "Good morning.", 280)
+            in 12..16 -> Piece("greet_afternoon", "Good afternoon.", 280)
+            else -> Piece("greet_evening", "Good evening.", 280)
         }
         val list = mutableListOf(
             greet,
-            Piece("welcome", "Welcome to GMC Acadia AT4.", 520),
-            Piece("systems_online", "All systems are online.", 520),
+            Piece("welcome", "Welcome to GMC Acadia AT4.", 390),
+            Piece("systems_online", "All systems are online.", 390),
         )
         if (includeWeather && weather != null && weather.tempC in MIN_TEMP..MAX_TEMP) {
-            list += Piece("temp_is", "The outside temperature is", 110)
-            list += Piece("n${weather.tempC}", words(weather.tempC), 110)
-            list += Piece("degrees", "degrees Celsius,", 140)
-            list += Piece(weather.condition, WEATHER_TEXT[weather.condition] ?: "with clear skies.", 520)
+            list += Piece("temp_is", "The outside temperature is", 80)
+            list += Piece("n${weather.tempC}", words(weather.tempC), 80)
+            list += Piece("degrees", "degrees Celsius,", 100)
+            list += Piece(weather.condition, WEATHER_TEXT[weather.condition] ?: "with clear skies.", 390)
         }
-        list += Piece("seatbelt", "Please fasten your seat belt.", 480)
-        list += Piece("relax", "Sit back, relax, and enjoy the drive.", 440)
+        list += Piece("seatbelt", "Please fasten your seat belt.", 360)
+        list += Piece("relax", "Sit back, relax, and enjoy the drive.", 330)
         list += Piece("safe_journey", "Wishing you a safe journey.", 0)
         return list
     }

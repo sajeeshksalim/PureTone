@@ -91,6 +91,7 @@ object WelcomePlayer {
 
     // Cinematic welcome message (after the dua)
     private var introPlayer: MediaPlayer? = null
+    private var chirpPlayer: MediaPlayer? = null
     private var voicePlayer: MediaPlayer? = null
     private var introDone = true
     private var voiceDone = true
@@ -472,7 +473,7 @@ object WelcomePlayer {
             maybeFinish()
             return
         }
-        t.setSpeechRate(0.88f)
+        t.setSpeechRate(1.0f) // brisk, like a flight announcement
         t.setPitch(0.8f) // deeper, announcer-style
         val raw = File(ctx.cacheDir, "welcome_message.wav")
         val withHall = File(ctx.cacheDir, "welcome_message_hall.wav")
@@ -525,13 +526,31 @@ object WelcomePlayer {
         }, wait)
     }
 
-    /** Voice done: lift the music a little, then fade it out gracefully. */
+    /** "System confirmed" chirp at the end of the announcement. */
+    private fun playChirp() {
+        val ctx = appContext ?: return
+        try {
+            val mp = MediaPlayer()
+            chirpPlayer = mp
+            mp.setAudioAttributes(attributes)
+            mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${R.raw.confirm_chirp}"))
+            mp.setVolume(volume, volume)
+            mp.setOnPreparedListener { it.start() }
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            chirpPlayer?.release()
+            chirpPlayer = null
+        }
+    }
+
+    /** Voice done: confirm chirp, then fade the hum out gracefully. */
     private fun onVoiceFinished() {
         voiceDone = true
         if (introPlayer == null || introDone) {
             maybeFinish()
             return
         }
+        playChirp()
         rampMusic(OUTRO_GAIN, 500L) {
             rampMusic(0f, OUTRO_FADE_MS) {
                 introDone = true
@@ -561,12 +580,13 @@ object WelcomePlayer {
 
     /** Stops the recording / voice but keeps audio focus. */
     private fun releaseSources() {
-        for (mp in listOfNotNull(introPlayer, voicePlayer)) {
+        for (mp in listOfNotNull(introPlayer, voicePlayer, chirpPlayer)) {
             try { mp.stop() } catch (_: Exception) { }
             mp.release()
         }
         introPlayer = null
         voicePlayer = null
+        chirpPlayer = null
         mediaPlayer?.let { mp ->
             try { mp.stop() } catch (_: Exception) { }
             mp.release()
