@@ -473,7 +473,7 @@ object WelcomePlayer {
             maybeFinish()
             return
         }
-        t.setSpeechRate(1.0f) // brisk, like a flight announcement
+        t.setSpeechRate(WelcomeStore.state.value.voiceSpeed.coerceIn(80, 150) / 100f) // brisk, like a flight announcement
         t.setPitch(0.8f) // deeper, announcer-style
         val raw = File(ctx.cacheDir, "welcome_message.wav")
         val withHall = File(ctx.cacheDir, "welcome_message_hall.wav")

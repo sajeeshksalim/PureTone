@@ -436,6 +436,25 @@ fun CarScreen(modifier: Modifier = Modifier) {
                         "Announcer recordings not added yet: the phone's voice is used for now.",
                         color = Pt.Pink, fontSize = 12.sp
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Voice speed", color = Pt.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text("${welcome.voiceSpeed}%", color = Pt.Teal, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    var speedValue by remember(welcome.voiceSpeed) { mutableStateOf(welcome.voiceSpeed.toFloat()) }
+                    Slider(
+                        value = speedValue,
+                        onValueChange = { speedValue = it },
+                        onValueChangeFinished = { WelcomeStore.setVoiceSpeed(Math.round(speedValue / 2f) * 2) },
+                        valueRange = 80f..150f,
+                        steps = 34,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Pt.Teal,
+                            activeTrackColor = Pt.Teal,
+                            inactiveTrackColor = Color(0x22FFFFFF),
+                            activeTickColor = Color.Transparent,
+                            inactiveTickColor = Color.Transparent,
+                        ),
+                    )
                     Text("Phone voice", color = Pt.Text, fontSize = 14.sp)
                     val ev = englishVoices
                     when {

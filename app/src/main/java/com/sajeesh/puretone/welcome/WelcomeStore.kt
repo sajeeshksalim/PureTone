@@ -31,6 +31,8 @@ data class WelcomeState(
     val englishVoiceName: String? = null,
     /** Say the outside temperature and conditions in the start-up announcement. */
     val weatherEnabled: Boolean = true,
+    /** Phone voice speed for the announcement, in % (100 = normal). */
+    val voiceSpeed: Int = 112,
 )
 
 data class WelcomeEvent(val time: Long, val text: String)
@@ -103,6 +105,7 @@ object WelcomeStore {
                 carName = p.getString("myCarName", null),
                 englishVoiceName = p.getString("englishVoice", null),
                 weatherEnabled = p.getBoolean("weatherEnabled", true),
+                voiceSpeed = p.getInt("voiceSpeed", 112),
             )
             _timing.value = WelcomeTiming(p.getLong("lastPlayed", 0L), p.getLong("lastDisconnected", 0L))
             _log.value = p.getString("log", null)
@@ -153,6 +156,7 @@ object WelcomeStore {
             ?.putString("myCarName", newState.carName)
             ?.putString("englishVoice", newState.englishVoiceName)
             ?.putBoolean("weatherEnabled", newState.weatherEnabled)
+            ?.putInt("voiceSpeed", newState.voiceSpeed)
             ?.apply()
     }
 
@@ -167,6 +171,8 @@ object WelcomeStore {
     fun setMessageEnabled(on: Boolean) = save(_state.value.copy(messageEnabled = on))
 
     fun setMessageText(text: String) = save(_state.value.copy(messageText = text))
+
+    fun setVoiceSpeed(percent: Int) = save(_state.value.copy(voiceSpeed = percent.coerceIn(80, 150)))
 
     fun setWeatherEnabled(on: Boolean) = save(_state.value.copy(weatherEnabled = on))
 
