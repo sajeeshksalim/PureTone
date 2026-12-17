@@ -75,7 +75,6 @@ class WelcomeService : Service() {
     override fun onCreate() {
         super.onCreate()
         WelcomeStore.init(this)
-        Weather.prefetch(this) // ready long before the dua ends
         val nm = getSystemService(NotificationManager::class.java)
         nm?.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Car welcome", NotificationManager.IMPORTANCE_LOW)
