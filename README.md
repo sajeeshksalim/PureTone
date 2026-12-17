@@ -11,6 +11,11 @@ Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or
 - Presets: Flat, Car Clarity, Bass Boost, Treble Boost, V-Shape, Vocal, Rock, Pop, Classical, Arabic / Indian
 - Two EQ buttons on the Android Auto player screen: **EQ on/off** and **Next preset**
 - Shows the real file quality on the phone, e.g. `FLAC · 24-bit · 96 kHz`
+- **Look & layout**: dark streaming-app style (black, flat dark cards, green accent). Tabs: **Home**
+  (greeting, quick-pick albums, Recently added, Your top artists, Shuffle all; Equalizer and Dua
+  settings at the top right), **Search** (search bar + Browse all), **Your Library** (chips:
+  Songs, Lossless, Albums, Artists, Folders). Mini player above the tabs; full-screen player with a
+  background tinted from the album art
 - **Lossless only** (on by default, switch under the Library tabs): only FLAC, WAV, AIFF and ALAC
   are shown everywhere, including Android Auto. ALAC inside .m4a is detected from the file's codec.
   The built-in dua and welcome sounds are not affected

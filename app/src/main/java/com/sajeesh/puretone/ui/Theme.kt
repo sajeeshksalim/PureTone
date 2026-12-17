@@ -1,7 +1,6 @@
 package com.sajeesh.puretone.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -14,39 +13,52 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/**
+ * Dark streaming-app look: near-black background, flat dark cards, one green accent.
+ * (Names like Teal/Glass are kept so every screen picks up the new palette.)
+ */
 object Pt {
-    val Bg1 = Color(0xFF0B0F1E)
-    val Bg2 = Color(0xFF141A3A)
-    val Bg3 = Color(0xFF221238)
-    val Teal = Color(0xFF5EEAD4)
-    val Cyan = Color(0xFF67E8F9)
-    val Violet = Color(0xFFA78BFA)
-    val Pink = Color(0xFFF0ABFC)
-    val Text = Color(0xFFF1F5F9)
-    val TextDim = Color(0xFF94A3B8)
-    val Glass = Color(0x14FFFFFF)
-    val GlassBorder = Color(0x26FFFFFF)
+    val Green = Color(0xFF1DB954)
+    val GreenBright = Color(0xFF1ED760)
 
-    val background = Brush.verticalGradient(listOf(Bg1, Bg2, Bg3))
-    val accent = Brush.horizontalGradient(listOf(Teal, Violet))
+    val Bg1 = Color(0xFF121212)      // app background
+    val Bg2 = Color(0xFF181818)      // cards
+    val Bg3 = Color(0xFF121212)
+    val Elevated = Color(0xFF282828) // chips, pressed rows, sheets
+    val Black = Color(0xFF000000)
+
+    val Teal = Green                 // the accent everywhere
+    val Cyan = GreenBright
+    val Violet = Color(0xFFB3B3B3)   // secondary icons
+    val Pink = Color(0xFFF15E6C)     // warnings
+
+    val Text = Color(0xFFFFFFFF)
+    val TextDim = Color(0xFFB3B3B3)
+    val TextFaint = Color(0xFF6A6A6A)
+
+    val Glass = Color(0xFF2A2A2A)    // chip / pill background
+    val GlassBorder = Color(0x00FFFFFF)
+
+    val background = Brush.verticalGradient(listOf(Color(0xFF1F1F1F), Bg1, Bg1))
+    val accent = Brush.horizontalGradient(listOf(Green, Green))
 }
 
-/** Frosted "liquid glass" panel. */
-fun Modifier.glass(radius: Dp = 22.dp, shape: Shape = RoundedCornerShape(radius)): Modifier =
+/** Flat dark card. */
+fun Modifier.glass(radius: Dp = 10.dp, shape: Shape = RoundedCornerShape(radius)): Modifier =
     this
         .clip(shape)
-        .background(Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x0AFFFFFF))))
-        .border(1.dp, Pt.GlassBorder, shape)
+        .background(Pt.Bg2)
 
 @Composable
 fun PureToneTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Pt.Teal,
-            secondary = Pt.Violet,
+            primary = Pt.Green,
+            secondary = Pt.GreenBright,
             background = Pt.Bg1,
             surface = Pt.Bg2,
-            onPrimary = Pt.Bg1,
+            surfaceVariant = Pt.Elevated,
+            onPrimary = Pt.Black,
             onBackground = Pt.Text,
             onSurface = Pt.Text,
         ),

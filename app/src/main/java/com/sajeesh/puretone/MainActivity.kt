@@ -47,6 +47,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -65,7 +76,10 @@ import com.sajeesh.puretone.ui.NowPlayingScreen
 import com.sajeesh.puretone.ui.PlayerConnection
 import com.sajeesh.puretone.ui.Pt
 import com.sajeesh.puretone.ui.PureToneTheme
-import com.sajeesh.puretone.ui.glass
+import com.sajeesh.puretone.ui.HomeScreen
+import com.sajeesh.puretone.ui.LibraryLevel
+import com.sajeesh.puretone.ui.LibraryMode
+import com.sajeesh.puretone.ui.TrackArtById
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,12 +92,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen(val label: String, val icon: ImageVector) {
-    Library("Library", Icons.Filled.LibraryMusic),
-    Playing("Playing", Icons.Filled.PlayCircle),
-    Eq("Equalizer", Icons.Filled.GraphicEq),
-    Car("Car", Icons.Filled.DirectionsCar),
+private enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
+    Home("Home", Icons.Outlined.Home, Icons.Filled.Home),
+    Search("Search", Icons.Outlined.Search, Icons.Filled.Search),
+    Library("Your Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
 }
+
+/** Full-screen settings pages, opened from Home. */
+private enum class Page(val title: String) { None(""), Eq("Equalizer"), Dua("Dua in the car") }
 
 @Composable
 private fun AppShell() {
@@ -110,7 +126,14 @@ private fun AppShell() {
         if (!hasPermission) launcher.launch(permissions)
     }
 
-    var screen by remember { mutableStateOf(Screen.Library) }
+    var tab by remember { mutableStateOf(Tab.Home) }
+    var page by remember { mutableStateOf(Page.None) }
+    var showPlayer by remember { mutableStateOf(false) }
+    var openRequest by remember { mutableStateOf<LibraryLevel?>(null) }
+
+    BackHandler(enabled = page != Page.None) { page = Page.None }
+    BackHandler(enabled = showPlayer && page == Page.None) { showPlayer = false }
+    BackHandler(enabled = !showPlayer && page == Page.None && tab != Tab.Home) { tab = Tab.Home }
 
     Box(
         Modifier
@@ -118,51 +141,109 @@ private fun AppShell() {
             .background(Pt.background)
     ) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            when (screen) {
-                Screen.Library -> LibraryScreen(
+            when (tab) {
+                Tab.Home -> HomeScreen(
                     player = player,
                     hasPermission = hasPermission,
                     onRequestPermission = { launcher.launch(permissions) },
                     reloadKey = reloadKey,
+                    onOpen = { level -> openRequest = level; tab = Tab.Library },
+                    onOpenEq = { page = Page.Eq },
+                    onOpenDua = { page = Page.Dua },
                 )
-                Screen.Playing -> NowPlayingScreen(player, onOpenEq = { screen = Screen.Eq })
-                Screen.Eq -> EqualizerScreen()
-                Screen.Car -> CarScreen()
+                Tab.Search -> LibraryScreen(
+                    player = player,
+                    hasPermission = hasPermission,
+                    onRequestPermission = { launcher.launch(permissions) },
+                    reloadKey = reloadKey,
+                    mode = LibraryMode.Search,
+                )
+                Tab.Library -> LibraryScreen(
+                    player = player,
+                    hasPermission = hasPermission,
+                    onRequestPermission = { launcher.launch(permissions) },
+                    reloadKey = reloadKey,
+                    mode = LibraryMode.Library,
+                    openRequest = openRequest,
+                    onOpenHandled = { openRequest = null },
+                )
             }
         }
 
-        // Bottom: mini player + navigation
+        // Bottom: mini player + tab bar, over a fade to black
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000), Color.Black)))
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (player.hasItem && screen != Screen.Playing) {
-                MiniPlayer(player) { screen = Screen.Playing }
+            if (player.hasItem) {
+                MiniPlayer(player) { showPlayer = true }
             }
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .glass(radius = 28.dp)
-                    .background(Color(0x99101633))
-                    .padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                Screen.entries.forEach { s ->
-                    val selected = s == screen
+                Tab.entries.forEach { t ->
+                    val selected = t == tab
                     Column(
                         Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable { screen = s }
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .weight(1f)
+                            .clickable { tab = t }
+                            .padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(s.icon, s.label, tint = if (selected) Pt.Teal else Pt.TextDim)
-                        Text(s.label, color = if (selected) Pt.Teal else Pt.TextDim, fontSize = 11.sp)
+                        Icon(
+                            if (selected) t.selectedIcon else t.icon, t.label,
+                            tint = if (selected) Pt.Text else Pt.TextDim,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            t.label, color = if (selected) Pt.Text else Pt.TextDim, fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
                     }
+                }
+            }
+        }
+
+        // Full-screen player slides up over everything
+        AnimatedVisibility(
+            visible = showPlayer,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            NowPlayingScreen(
+                player,
+                onOpenEq = { page = Page.Eq },
+                onClose = { showPlayer = false },
+            )
+        }
+
+        // Settings pages (Equalizer, Dua) on top
+        if (page != Page.None) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Pt.Bg1)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { page = Page.None }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Pt.Text)
+                    }
+                    Text(page.title, color = Pt.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                when (page) {
+                    Page.Eq -> EqualizerScreen()
+                    Page.Dua -> CarScreen()
+                    Page.None -> {}
                 }
             }
         }
@@ -173,39 +254,36 @@ private fun AppShell() {
 private fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit) {
     Column(
         Modifier
+            .padding(horizontal = 8.dp)
             .fillMaxWidth()
-            .glass(radius = 22.dp)
-            .background(Color(0x99101633))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Pt.Elevated)
             .clickable(onClick = onOpen)
     ) {
         Row(
-            Modifier.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+            Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier.size(10.dp).clip(CircleShape).background(if (player.isPlaying) Pt.Teal else Pt.TextDim)
-            )
-            Spacer(Modifier.width(12.dp))
+            TrackArtById(player.currentTrackId, 40.dp)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(player.title, color = Pt.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(player.title, color = Pt.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOf(player.artist, player.quality).filter { it.isNotBlank() }.joinToString(" · "),
                     color = Pt.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
             IconButton(onClick = { player.togglePlay() }) {
-                Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Play/Pause", tint = Pt.Text)
-            }
-            IconButton(onClick = { player.next() }) {
-                Icon(Icons.Filled.SkipNext, "Next", tint = Pt.Text)
+                Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Play/Pause", tint = Pt.Text, modifier = Modifier.size(30.dp))
             }
         }
         val d = player.durationMs.coerceAtLeast(1L).toFloat()
         LinearProgressIndicator(
             progress = { (player.positionMs / d).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(2.dp),
-            color = Pt.Teal,
-            trackColor = Color.Transparent,
+            modifier = Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(2.dp),
+            color = Pt.Text,
+            trackColor = Color(0x33FFFFFF),
         )
+        Spacer(Modifier.height(2.dp))
     }
 }

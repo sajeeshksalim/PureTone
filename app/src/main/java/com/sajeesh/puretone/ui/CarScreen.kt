@@ -186,7 +186,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
         // Header + main switch
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Car", color = Pt.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Welcome dua", color = Pt.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (welcome.enabled) "Welcome dua plays when Android Auto connects"
                     else "Welcome dua is off",

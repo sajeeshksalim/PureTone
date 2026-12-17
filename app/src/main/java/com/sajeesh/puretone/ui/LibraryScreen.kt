@@ -48,6 +48,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -81,7 +83,20 @@ private val TABS = listOf(
     Tab(MusicLibrary.FOLDERS, "Folders"),
 )
 
-private data class Level(val id: String, val title: String)
+/** A page inside the library (album, artist, folder, list). */
+data class LibraryLevel(val id: String, val title: String)
+
+enum class LibraryMode { Library, Search }
+
+private data class BrowseTile(val id: String, val title: String, val color: Color)
+
+private val BROWSE = listOf(
+    BrowseTile(MusicLibrary.SONGS, "Songs", Color(0xFF8C1932)),
+    BrowseTile(MusicLibrary.ALBUMS, "Albums", Color(0xFF1E3264)),
+    BrowseTile(MusicLibrary.ARTISTS, "Artists", Color(0xFF477D95)),
+    BrowseTile(MusicLibrary.FOLDERS, "Folders", Color(0xFF7358FF)),
+    BrowseTile(MusicLibrary.LOSSLESS, "Lossless", Color(0xFF148A08)),
+)
 
 private data class SearchResults(
     val songs: List<Track> = emptyList(),
@@ -98,10 +113,13 @@ fun LibraryScreen(
     onRequestPermission: () -> Unit,
     reloadKey: Int,
     modifier: Modifier = Modifier,
+    mode: LibraryMode = LibraryMode.Library,
+    openRequest: LibraryLevel? = null,
+    onOpenHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var tab by remember { mutableStateOf(TABS[0]) }
-    val stack = remember { mutableStateListOf<Level>() }
+    val stack = remember { mutableStateListOf<LibraryLevel>() }
     var refresh by remember { mutableIntStateOf(0) }
 
     val currentId = stack.lastOrNull()?.id ?: tab.id
@@ -112,7 +130,7 @@ fun LibraryScreen(
     var loading by remember { mutableStateOf(true) }
 
     var losslessOnly by remember { mutableStateOf(MusicLibrary.losslessOnly(context)) }
-    var searching by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(mode == LibraryMode.Search) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(SearchResults()) }
     val showSearch = searching && stack.isEmpty()
@@ -147,7 +165,15 @@ fun LibraryScreen(
         loading = false
     }
 
-    BackHandler(enabled = stack.isNotEmpty() || searching) {
+    // Opened from Home (an album or artist card)
+    LaunchedEffect(openRequest) {
+        val req = openRequest ?: return@LaunchedEffect
+        stack.clear()
+        stack.add(req)
+        onOpenHandled()
+    }
+
+    BackHandler(enabled = stack.isNotEmpty() || (searching && mode == LibraryMode.Library)) {
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
         else { searching = false; query = "" }
     }
@@ -164,8 +190,8 @@ fun LibraryScreen(
                 }
             }
             Text(
-                stack.lastOrNull()?.title ?: "PureTone",
-                color = Pt.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                stack.lastOrNull()?.title ?: if (mode == LibraryMode.Search) "Search" else "Your Library",
+                color = Pt.Text, fontSize = if (stack.isEmpty()) 24.sp else 20.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -174,7 +200,7 @@ fun LibraryScreen(
                     Icon(Icons.Filled.Shuffle, "Shuffle", tint = Pt.Teal)
                 }
             }
-            if (stack.isEmpty()) {
+            if (stack.isEmpty() && mode == LibraryMode.Library) {
                 IconButton(onClick = {
                     if (searching) { searching = false; query = "" } else searching = true
                 }) {
@@ -244,6 +270,7 @@ fun LibraryScreen(
         when {
             !hasPermission -> PermissionCard(onRequestPermission)
             showSearch -> when {
+                query.isBlank() && mode == LibraryMode.Search -> BrowseAll { stack.add(LibraryLevel(it.id, it.title)) }
                 query.isBlank() -> EmptyCard("Type a song, artist or album name.")
                 results.isEmpty -> EmptyCard("No matches for \"${query.trim()}\".")
                 else -> LazyColumn(
@@ -254,8 +281,8 @@ fun LibraryScreen(
                         item(key = "h_artists") { SectionHeader("Artists") }
                         items(results.artists, key = { "a_" + it.mediaId }) { item ->
                             val md = item.mediaMetadata
-                            FolderRow(Icons.Filled.Person, md.title?.toString() ?: "", md.subtitle?.toString()) {
-                                stack.add(Level(item.mediaId, md.title?.toString() ?: ""))
+                            FolderRow(Icons.Filled.Person, md.title?.toString() ?: "", md.subtitle?.toString(), mediaId = item.mediaId) {
+                                stack.add(LibraryLevel(item.mediaId, md.title?.toString() ?: ""))
                             }
                         }
                     }
@@ -263,8 +290,8 @@ fun LibraryScreen(
                         item(key = "h_albums") { SectionHeader("Albums") }
                         items(results.albums, key = { "b_" + it.mediaId }) { item ->
                             val md = item.mediaMetadata
-                            FolderRow(Icons.Filled.Album, md.title?.toString() ?: "", md.subtitle?.toString()) {
-                                stack.add(Level(item.mediaId, md.title?.toString() ?: ""))
+                            FolderRow(Icons.Filled.Album, md.title?.toString() ?: "", md.subtitle?.toString(), mediaId = item.mediaId) {
+                                stack.add(LibraryLevel(item.mediaId, md.title?.toString() ?: ""))
                             }
                         }
                     }
@@ -285,6 +312,19 @@ fun LibraryScreen(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 170.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                val top = stack.lastOrNull()
+                if (top != null && (top.id.startsWith("album:") || top.id.startsWith("artist:"))) {
+                    item(key = "header") {
+                        CollectionHeader(
+                            level = top,
+                            subtitle = if (top.id.startsWith("album:")) "${tracks.firstOrNull()?.artist ?: ""} · ${tracks.size} songs"
+                            else "${tracks.size} songs",
+                            round = top.id.startsWith("artist:"),
+                            onPlay = { tracks.firstOrNull()?.let { player.play(it, currentId) } },
+                            onShuffle = { player.shuffleAll(currentId) },
+                        )
+                    }
+                }
                 items(tracks, key = { it.id }) { t ->
                     TrackRow(t, playing = player.currentTrackId == t.id) { player.play(t, currentId) }
                 }
@@ -300,8 +340,8 @@ fun LibraryScreen(
                         MediaMetadata.MEDIA_TYPE_ARTIST -> Icons.Filled.Person
                         else -> Icons.Filled.Folder
                     }
-                    FolderRow(icon, md.title?.toString() ?: "", md.subtitle?.toString()) {
-                        stack.add(Level(item.mediaId, md.title?.toString() ?: ""))
+                    FolderRow(icon, md.title?.toString() ?: "", md.subtitle?.toString(), mediaId = item.mediaId) {
+                        stack.add(LibraryLevel(item.mediaId, md.title?.toString() ?: ""))
                     }
                 }
             }
@@ -318,22 +358,21 @@ private fun SearchBar(query: String, onChange: (String) -> Unit) {
         Modifier
             .padding(horizontal = 18.dp, vertical = 6.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(Pt.Glass)
-            .border(1.dp, Pt.GlassBorder, RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .clip(RoundedCornerShape(6.dp))
+            .background(Pt.Text)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.Search, null, tint = Pt.TextDim, modifier = Modifier.size(20.dp))
+        Icon(Icons.Filled.Search, null, tint = Pt.Black, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Songs, artists, albums", color = Pt.TextDim, fontSize = 15.sp)
+            if (query.isEmpty()) Text("What do you want to listen to?", color = Color(0xFF535353), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             BasicTextField(
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = Pt.Text, fontSize = 15.sp),
-                cursorBrush = SolidColor(Pt.Teal),
+                textStyle = TextStyle(color = Pt.Black, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                cursorBrush = SolidColor(Pt.Green),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus)
@@ -342,7 +381,7 @@ private fun SearchBar(query: String, onChange: (String) -> Unit) {
         if (query.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
             Icon(
-                Icons.Filled.Close, "Clear", tint = Pt.TextDim,
+                Icons.Filled.Close, "Clear", tint = Pt.Black,
                 modifier = Modifier.size(20.dp).clip(RoundedCornerShape(50)).clickable { onChange("") }
             )
         }
@@ -352,8 +391,8 @@ private fun SearchBar(query: String, onChange: (String) -> Unit) {
 @Composable
 private fun SectionHeader(text: String) {
     Text(
-        text, color = Pt.Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 2.dp)
+        text, color = Pt.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp)
     )
 }
 
@@ -362,31 +401,83 @@ private fun TrackRow(track: Track, playing: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .then(if (playing) Modifier.background(Pt.Glass).border(1.dp, Pt.Teal.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 6.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Pt.Glass),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.MusicNote, null, tint = if (playing) Pt.Teal else Pt.TextDim)
-        }
+        TrackArt(track, 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                track.title, color = if (playing) Pt.Teal else Pt.Text, fontSize = 15.sp,
+                track.title, color = if (playing) Pt.Green else Pt.Text, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Text(
-                "${track.artist} · ${formatTime(track.durationMs)}", color = Pt.TextDim, fontSize = 13.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FormatBadge(track.format)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    track.artist, color = Pt.TextDim, fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
-        FormatBadge(track.format)
+        Text(formatTime(track.durationMs), color = Pt.TextDim, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun CollectionHeader(
+    level: LibraryLevel,
+    subtitle: String,
+    round: Boolean,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+        ListArt(
+            level.id, 220.dp,
+            if (round) CircleShape else RoundedCornerShape(6.dp),
+            if (round) Icons.Filled.Person else Icons.Filled.Album,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(level.title, color = Pt.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, color = Pt.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onShuffle) { Icon(Icons.Filled.Shuffle, "Shuffle", tint = Pt.Green, modifier = Modifier.size(28.dp)) }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(Pt.Green).clickable(onClick = onPlay),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Filled.PlayArrow, "Play", tint = Pt.Black, modifier = Modifier.size(32.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun BrowseAll(onOpen: (BrowseTile) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Browse all", color = Pt.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        BROWSE.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { t ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(96.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(t.color)
+                            .clickable { onOpen(t) }
+                            .padding(12.dp)
+                    ) {
+                        Text(t.title, color = Pt.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 
@@ -395,30 +486,34 @@ fun FormatBadge(format: String) {
     val lossless = isLossless(format)
     Text(
         format,
-        color = if (lossless) Pt.Bg1 else Pt.TextDim,
-        fontSize = 10.sp,
+        color = Pt.Black,
+        fontSize = 9.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .then(if (lossless) Modifier.background(Pt.accent) else Modifier.border(1.dp, Pt.GlassBorder, RoundedCornerShape(6.dp)))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(if (lossless) Pt.Green else Pt.TextDim)
+            .padding(horizontal = 4.dp, vertical = 1.dp)
     )
 }
 
 @Composable
-private fun FolderRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
+private fun FolderRow(icon: ImageVector, title: String, subtitle: String?, mediaId: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 6.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Pt.Glass),
-            contentAlignment = Alignment.Center
-        ) { Icon(icon, null, tint = Pt.Violet) }
+        val round = mediaId?.startsWith("artist:") == true
+        if (mediaId != null && !mediaId.startsWith("folder:")) {
+            ListArt(mediaId, 56.dp, if (round) CircleShape else RoundedCornerShape(4.dp), icon)
+        } else {
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(4.dp)).background(Pt.Elevated),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, tint = Pt.TextDim) }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = Pt.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
