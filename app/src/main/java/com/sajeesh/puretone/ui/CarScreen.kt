@@ -611,7 +611,7 @@ fun CarScreen(modifier: Modifier = Modifier) {
                 color = Pt.TextDim, fontSize = 13.sp
             )
             Text(
-                "It plays at the start of a trip. After that, it plays again only when the car has been off for more than 2 hours, so short stops stay quiet.",
+                "It plays on your first drive of the day, and again on your first drive after 5:30 PM. Other trips in between stay quiet.",
                 color = Pt.TextDim, fontSize = 13.sp
             )
         }

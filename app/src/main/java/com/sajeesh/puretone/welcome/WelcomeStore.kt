@@ -38,9 +38,13 @@ data class WelcomeState(
 data class WelcomeEvent(val time: Long, val text: String)
 
 data class WelcomeTiming(val lastPlayed: Long = 0L, val lastDisconnected: Long = 0L) {
-    /** When the dua may play again (0 = at the next car start). */
+    /**
+     * When the dua may play again (0 = at the next car start).
+     * The day has two slots: day (midnight to 5:29 PM) and evening (5:30 PM to midnight).
+     * The first drive in each slot plays it; later drives in the same slot stay quiet.
+     */
     val nextPlayAt: Long
-        get() = if (lastPlayed == 0L) 0L else maxOf(lastPlayed, lastDisconnected) + WelcomeStore.IDLE_RESET_MS
+        get() = if (lastPlayed == 0L) 0L else WelcomeStore.endOfSlot(lastPlayed)
 }
 
 /** Settings for the "welcome dua when Android Auto connects" feature. */
@@ -68,7 +72,32 @@ object WelcomeStore {
     )
 
     /** Play again only after the car has been off (disconnected) for at least this long. */
-    const val IDLE_RESET_MS = 2 * 60 * 60 * 1000L
+    /** Evening slot starts at 5:30 PM (phone's local time). */
+    const val EVENING_START_MINUTE = 17 * 60 + 30
+
+    /** End of the slot that [time] falls in: 5:30 PM the same day, or the next midnight. */
+    fun endOfSlot(time: Long): Long {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = time }
+        val minute = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        c.set(java.util.Calendar.SECOND, 0)
+        c.set(java.util.Calendar.MILLISECOND, 0)
+        if (minute < EVENING_START_MINUTE) {
+            c.set(java.util.Calendar.HOUR_OF_DAY, 17)
+            c.set(java.util.Calendar.MINUTE, 30)
+        } else {
+            c.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            c.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            c.set(java.util.Calendar.MINUTE, 0)
+        }
+        return c.timeInMillis
+    }
+
+    /** "this morning" / "this evening", for the activity log. */
+    fun slotName(time: Long = System.currentTimeMillis()): String {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = time }
+        val minute = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        return if (minute < EVENING_START_MINUTE) "today (before 5:30 PM)" else "this evening"
+    }
 
     private const val PREFS = "welcome_prefs"
     private val _state = MutableStateFlow(WelcomeState())
@@ -216,7 +245,7 @@ object WelcomeStore {
 
     /**
      * True if the dua should play now: never played before, or the car has been
-     * idle (disconnected) for 2 hours or more since the last trip.
+     * hasn't played yet in the current slot (day: until 5:29 PM; evening: from 5:30 PM).
      */
     fun idleLongEnough(): Boolean = System.currentTimeMillis() >= _timing.value.nextPlayAt
 

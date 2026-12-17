@@ -68,7 +68,7 @@ Android Auto hides apps that were not installed from the Play Store, so:
    speakers while Android Auto is on), *Play at next car start* (resets the 5-hour timer so the
    next start-up plays it by itself). *What happened* shows each step from your last drives.
 5. In the car it plays about 3 seconds after Android Auto opens,
-   then again only after the car has been off for more than 2 hours (short stops stay quiet).
+   on the first drive of the day (until 5:29 PM) and the first drive after 5:30 PM; other trips stay quiet.
 
 ## Best quality checklist
 - Use FLAC / WAV files (16-bit / 44.1 kHz CD quality is all a car can use).

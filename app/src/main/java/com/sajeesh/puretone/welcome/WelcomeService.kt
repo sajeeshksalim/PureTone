@@ -38,7 +38,7 @@ class WelcomeService : Service() {
         private const val EXTRA_TEST = "test"
 
         /**
-         * [test] = started from the Test button: plays even within the 2 hours and
+         * [test] = started from the Test button: plays even if it already played in this slot and
          * doesn't count as a trip. Returns false if Android refused to start it.
          */
         fun start(context: Context, deviceAddress: String? = null, test: Boolean = false): Boolean =
