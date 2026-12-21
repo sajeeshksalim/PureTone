@@ -135,6 +135,7 @@ private fun SoundTab(s: Settings, live: Live) {
 }
 
 /** Families on top, the profiles of the chosen family below, each with a drawing of its curve. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Profiles(s: Settings) {
     val mine = s.mySound?.let { listOf(Group(Store.MINE, listOf(Preset(Store.MINE, "Your saved tuning", s.myRichness, it)))) }.orEmpty()
@@ -143,8 +144,8 @@ private fun Profiles(s: Settings) {
         mutableStateOf(groups.firstOrNull { g -> g.presets.any { it.name == s.preset } }?.name ?: Presets.GROUPS[0].name)
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(groups, key = { it.name }) { g ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            groups.forEach { g ->
                 FilterChip(selected = g.name == open, onClick = { open = g.name }, label = { Text(g.name) })
             }
         }

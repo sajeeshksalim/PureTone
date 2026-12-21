@@ -16,6 +16,17 @@ object Presets {
             p("CLA Deep Bass", "The same character with a heavier low end", .35f, 7f, 7f, 4f, -.5f, -1.5f, 0f, 1f, 1.5f, 2.5f, 3.5f),
             p("CLA Vocal", "Singers step forward", .3f, 2.5f, 3f, 1f, -1f, 0f, 1.5f, 2.5f, 2f, 2f, 2.5f),
         )),
+        Group("World Class", listOf(
+            p("Burmester High-End", "After Mercedes S-Class and Maybach: deep, tight bass and airy highs", .3f, 5f, 5f, 3f, 0f, -.5f, 0f, .5f, 1.5f, 3f, 4.5f),
+            p("Bowers & Wilkins Diamond", "After BMW 7 Series and Volvo: crisp, detailed and clean", .2f, 3.5f, 4f, 2f, -.5f, -1f, 0f, 1f, 2f, 3f, 4f),
+            p("Mark Levinson Reference", "After Lexus: true to the recording, clear and lively", .15f, 3f, 3f, 2f, .5f, 0f, 0f, 0f, .5f, 1f, 1.5f),
+            p("Bang & Olufsen 3D", "After Audi: punchy bass and bright sparkle", .35f, 4.5f, 5f, 2.5f, -1f, -1.5f, 0f, 1.5f, 2.5f, 3.5f, 4f),
+            p("Meridian Warmth", "After Range Rover: rich, warm and smooth", .3f, 4f, 4.5f, 3f, 1.5f, .5f, 0f, 0f, 0f, .5f, 1f),
+            p("Naim Power", "After Bentley: big, dynamic and powerful", .35f, 6f, 6f, 3.5f, .5f, 0f, 0f, 1f, 1.5f, 2f, 2.5f),
+            p("McIntosh Grand", "After Jeep Grand Wagoneer: huge warm bass, smooth top", .4f, 6f, 6.5f, 4f, 1.5f, 0f, -.5f, 0f, .5f, 1f, 1.5f),
+            p("Revel Ultima", "After Lincoln: natural, wide and balanced", .2f, 3.5f, 3.5f, 2f, .5f, 0f, 0f, .5f, 1f, 1.5f, 2f),
+            p("Sonus faber Musical", "After Maserati: warm voices and sweet strings", .25f, 4f, 4f, 2.5f, 1f, .5f, .5f, .5f, .5f, 1f, 1.5f),
+        )),
         Group("BE 6 inspired", listOf(
             p("BE 6 Signature", "Big cinema sound with clear voices", .45f, 5f, 5f, 3f, 0f, -.5f, 0f, 1f, 2f, 3f, 4f),
             p("BE 6 Calm", "Soft and even, nothing sharp", .5f, 2f, 2f, 1.5f, .5f, 0f, 0f, -.5f, -1f, -.5f, 0f),

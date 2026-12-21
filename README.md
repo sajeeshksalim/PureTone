@@ -4,7 +4,8 @@ Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or
 
 ## What it does
 - **Car Sound** (fourth tab, merged from Equalizer GMC): sound profiles for every music app in the car,
-  including Spotify and YouTube Music — Luxury (CLA Style), BE 6 inspired, Reference, Music and Driving
+  including Spotify and YouTube Music — Luxury (CLA Style), World Class (after Burmester, B&W, Mark Levinson,
+  B&O, Meridian, Naim, McIntosh, Revel, Sonus faber), BE 6 inspired, Reference, Music and Driving
   families, ten bands, Richness and Streaming Enhance. Turns on by itself when Android Auto connects.
   Left/right balance, Auto Tune with the phone microphone, Speaker check, Subwoofer finder, car sound check,
   and app themes for all of PureTone. PureTone's own songs use the Car Sound profile in the car, or keep
