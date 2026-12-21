@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -160,7 +161,7 @@ private fun Profiles(s: Settings) {
 private fun ProfileCard(p: Preset, on: Boolean) {
     Column(
         Modifier
-            .width(168.dp).height(156.dp)
+            .width(200.dp).height(164.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Panel)
             .border(if (on) 2.dp else 1.dp, if (on) Amber else Line, RoundedCornerShape(16.dp))
@@ -173,7 +174,7 @@ private fun ProfileCard(p: Preset, on: Boolean) {
             drawLine(Line, Offset(0f, y(0f)), Offset(size.width, y(0f)), 1.dp.toPx())
             drawPath(curve(p.gains, { it * size.width }, ::y), if (on) Amber else Dim, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
         }
-        Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = if (on) Amber else Ink)
+        Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (on) Amber else Ink)
         Text(p.note, fontSize = 12.sp, lineHeight = 16.sp, color = Dim, maxLines = 3)
     }
 }
