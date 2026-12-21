@@ -72,7 +72,8 @@ fun CarSoundScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // One scroll position per section
     val scroll = List(3) { rememberScrollState() }
-    Column(Modifier.fillMaxSize()) {
+    // PureTone draws no Material surface behind its tabs, so set the text colour here
+    CompositionLocalProvider(LocalContentColor provides Ink) { Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Car Sound", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
         }
@@ -105,8 +106,8 @@ fun CarSoundScreen() {
             // Room for PureTone's mini player and tab bar
             Spacer(Modifier.height(150.dp))
         }
-    }
-}
+    }} }
+
 
 @Composable
 private fun SoundTab(s: Settings, live: Live) {
