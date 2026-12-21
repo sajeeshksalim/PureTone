@@ -151,7 +151,7 @@ class ScreensTest {
             shot("sound-$i")
         }
         for (g in listOf("World Class", "Reference", "Music")) { tap(g); shot("group-$g") }
-        tap("Burmester High-End"); assertEquals("Burmester High-End", Store.settings.value.preset)
+        tap("World Class"); tap("Burmester High-End"); assertEquals("Burmester High-End", Store.settings.value.preset)
         // The theme reaches all of PureTone, not only Car Sound
         tap("Options"); tap("Royal Violet"); tap("Home"); shot("home-violet"); tap("Your Library"); shot("library-violet")
         tap("Car Sound"); tap("Options"); tap("PureTone Green"); tap("Home"); shot("home-green")
