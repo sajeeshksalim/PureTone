@@ -2,6 +2,7 @@ package com.sajeesh.puretone
 
 import android.Manifest
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,6 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sajeesh.puretone.eq.EqStore
+import com.sajeesh.puretone.carsound.AutoTune
+import com.sajeesh.puretone.carsound.CarSoundScreen
+import com.sajeesh.puretone.carsound.CarSoundService
+import com.sajeesh.puretone.carsound.Engine
+import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material.icons.outlined.Speaker
 import com.sajeesh.puretone.library.MusicLibrary
 import com.sajeesh.puretone.ui.CarScreen
 import com.sajeesh.puretone.ui.EqualizerScreen
@@ -82,13 +89,38 @@ import com.sajeesh.puretone.ui.LibraryMode
 import com.sajeesh.puretone.ui.TrackArtById
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val OPEN = "open"
+        const val CAR_SOUND = "car_sound"
+    }
+
+    /** Set when the Car Sound notification (or a test) asks for that tab. */
+    private val openCarSound = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         EqStore.init(this)
+        if (intent?.getStringExtra(OPEN) == CAR_SOUND) openCarSound.intValue++
         setContent {
-            PureToneTheme { AppShell() }
+            PureToneTheme { AppShell(openCarSound.intValue) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getStringExtra(OPEN) == CAR_SOUND) openCarSound.intValue++
+    }
+
+    override fun onStart() {
+        super.onStart()
+        CarSoundService.start(this)
+    }
+
+    override fun onStop() {
+        Engine.setBypass(false)
+        AutoTune.leftScreen()
+        super.onStop()
     }
 }
 
@@ -96,13 +128,14 @@ private enum class Tab(val label: String, val icon: ImageVector, val selectedIco
     Home("Home", Icons.Outlined.Home, Icons.Filled.Home),
     Search("Search", Icons.Outlined.Search, Icons.Filled.Search),
     Library("Your Library", Icons.Outlined.LibraryMusic, Icons.Filled.LibraryMusic),
+    CarSound("Car Sound", Icons.Outlined.Speaker, Icons.Filled.Speaker),
 }
 
 /** Full-screen settings pages, opened from Home. */
-private enum class Page(val title: String) { None(""), Eq("Equalizer"), Dua("Dua in the car") }
+private enum class Page(val title: String) { None(""), Eq("PureTone equalizer"), Dua("Dua in the car") }
 
 @Composable
-private fun AppShell() {
+private fun AppShell(openCarSound: Int = 0) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember { PlayerConnection(context.applicationContext, scope) }
@@ -130,6 +163,7 @@ private fun AppShell() {
     var page by remember { mutableStateOf(Page.None) }
     var showPlayer by remember { mutableStateOf(false) }
     var openRequest by remember { mutableStateOf<LibraryLevel?>(null) }
+    LaunchedEffect(openCarSound) { if (openCarSound > 0) { tab = Tab.CarSound; page = Page.None; showPlayer = false } }
 
     BackHandler(enabled = page != Page.None) { page = Page.None }
     BackHandler(enabled = showPlayer && page == Page.None) { showPlayer = false }
@@ -167,6 +201,7 @@ private fun AppShell() {
                     openRequest = openRequest,
                     onOpenHandled = { openRequest = null },
                 )
+                Tab.CarSound -> CarSoundScreen()
             }
         }
 

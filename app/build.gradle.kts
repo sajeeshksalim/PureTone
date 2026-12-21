@@ -12,8 +12,10 @@ android {
         applicationId = "com.sajeesh.puretone"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "3.0"
+        // Above every earlier PureTone build
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
+        versionName = "4.0.$versionCode"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -48,6 +50,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // The simulated car is used by both kinds of test
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
     buildFeatures {
         compose = true
     }
@@ -72,6 +79,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
@@ -79,4 +87,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

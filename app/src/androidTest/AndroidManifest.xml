@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <application>
+        <!-- Stands in for Android Auto: answers "is the car connected?" -->
+        <provider android:name="com.sajeesh.puretone.carsound.FakeCar"
+            android:authorities="androidx.car.app.connection" android:exported="true" />
+    </application>
+</manifest>

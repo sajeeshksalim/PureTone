@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sajeesh.puretone.eq.EqMath
 import com.sajeesh.puretone.eq.EqStore
+import com.sajeesh.puretone.carsound.Engine
+import com.sajeesh.puretone.carsound.Store
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -67,10 +69,17 @@ fun EqualizerScreen(modifier: Modifier = Modifier) {
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val carLive by Engine.live.collectAsState()
+        val carSet by Store.settings.collectAsState()
+        if (carLive.active && !carSet.pureToneOwnEq) Text(
+            "In the car, Car Sound is shaping PureTone songs, so this equalizer is paused. " +
+                "To use it in the car too, turn on \"PureTone songs keep their own equalizer\" in Car Sound, Options.",
+            color = Pt.Teal, fontSize = 13.sp,
+        )
         // Header
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Equalizer", color = Pt.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("PureTone equalizer", color = Pt.Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (eq.enabled) "Preset: ${eq.presetName}" else "Off — pure, untouched audio",
                     color = if (eq.enabled) Pt.Teal else Pt.TextDim, fontSize = 14.sp

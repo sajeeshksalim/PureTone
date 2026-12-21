@@ -5,6 +5,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.sajeesh.puretone.carsound.Engine
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
@@ -89,7 +90,8 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
 
         // Pure path: EQ switched off, or switched on but completely flat.
         val flat = state.gains.all { kotlin.math.abs(it) < EqMath.ACTIVE_THRESHOLD_DB }
-        if (!state.enabled || flat || channels == 0) {
+        // In the car Car Sound may be shaping PureTone already; never shape twice
+        if (!state.enabled || flat || channels == 0 || Engine.shapingPureTone) {
             wasEnabled = false
             output.put(inputBuffer)
             output.flip()

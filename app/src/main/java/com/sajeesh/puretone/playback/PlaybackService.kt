@@ -33,6 +33,7 @@ import com.sajeesh.puretone.MainActivity
 import com.sajeesh.puretone.R
 import com.sajeesh.puretone.eq.EqStore
 import com.sajeesh.puretone.eq.EqualizerAudioProcessor
+import com.sajeesh.puretone.carsound.Engine
 import com.sajeesh.puretone.library.MusicLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,8 @@ class PlaybackService : MediaLibraryService() {
     private val executor: ListeningExecutorService =
         MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private var carSession = 0
 
     private val eqToggleCommand = SessionCommand(CMD_EQ_TOGGLE, Bundle.EMPTY)
     private val eqPresetCommand = SessionCommand(CMD_EQ_NEXT_PRESET, Bundle.EMPTY)
@@ -95,8 +98,19 @@ class PlaybackService : MediaLibraryService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = saveResumePoint()
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) saveResumePoint()
+                // Re-announced each time, so Car Sound attaches again after a failed try
+                if (isPlaying) Engine.open(player.audioSessionId, Engine.PLAYER)
+                Engine.setPureTonePlaying(isPlaying)
+            }
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                Engine.close(carSession)
+                carSession = audioSessionId
+                Engine.open(audioSessionId, Engine.PLAYER)
             }
         })
+
+        carSession = player.audioSessionId
+        Engine.open(carSession, Engine.PLAYER)
 
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -138,6 +152,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        Engine.setPureTonePlaying(false)
+        Engine.close(carSession)
         scope.cancel()
         session?.run {
             player.release()

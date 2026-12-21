@@ -10,37 +10,41 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import com.sajeesh.puretone.carsound.Looks
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
  * Dark streaming-app look: near-black background, flat dark cards, one green accent.
- * (Names like Teal/Glass are kept so every screen picks up the new palette.)
+ * Colours come from the theme chosen in Car Sound, Options; "PureTone Green" is the original look.
  */
 object Pt {
-    val Green = Color(0xFF1DB954)
-    val GreenBright = Color(0xFF1ED760)
+    private val k get() = Looks.now
 
-    val Bg1 = Color(0xFF121212)      // app background
-    val Bg2 = Color(0xFF181818)      // cards
-    val Bg3 = Color(0xFF121212)
-    val Elevated = Color(0xFF282828) // chips, pressed rows, sheets
-    val Black = Color(0xFF000000)
+    val Green: Color get() = k.accent
+    val GreenBright: Color get() = k.accent
 
-    val Teal = Green                 // the accent everywhere
-    val Cyan = GreenBright
-    val Violet = Color(0xFFB3B3B3)   // secondary icons
-    val Pink = Color(0xFFF15E6C)     // warnings
+    val Bg1: Color get() = k.bottom                                   // app background
+    val Bg2: Color get() = k.panel.compositeOver(k.bottom)            // cards
+    val Bg3: Color get() = k.bottom
+    val Elevated: Color get() = k.line.compositeOver(k.bottom)        // chips, pressed rows, sheets
+    val Black = Color(0xFF000000)                                     // text on the accent; every accent is light
 
-    val Text = Color(0xFFFFFFFF)
-    val TextDim = Color(0xFFB3B3B3)
-    val TextFaint = Color(0xFF6A6A6A)
+    val Teal: Color get() = Green                                      // the accent everywhere
+    val Cyan: Color get() = GreenBright
+    val Violet: Color get() = k.dim                                    // secondary icons
+    val Pink = Color(0xFFF15E6C)                                       // warnings
 
-    val Glass = Color(0xFF2A2A2A)    // chip / pill background
+    val Text: Color get() = k.ink
+    val TextDim: Color get() = k.dim
+    val TextFaint: Color get() = k.dim.copy(alpha = .6f).compositeOver(k.bottom)
+
+    val Glass: Color get() = Elevated                                  // chip / pill background
     val GlassBorder = Color(0x00FFFFFF)
 
-    val background = Brush.verticalGradient(listOf(Color(0xFF1F1F1F), Bg1, Bg1))
-    val accent = Brush.horizontalGradient(listOf(Green, Green))
+    val background: Brush get() = Brush.verticalGradient(listOf(k.top, k.bottom, k.bottom))
+    val accent: Brush get() = Brush.horizontalGradient(listOf(Green, Green))
 }
 
 /** Flat dark card. */
@@ -58,9 +62,15 @@ fun PureToneTheme(content: @Composable () -> Unit) {
             background = Pt.Bg1,
             surface = Pt.Bg2,
             surfaceVariant = Pt.Elevated,
-            onPrimary = Pt.Black,
+            onPrimary = Looks.now.onAccent,
             onBackground = Pt.Text,
             onSurface = Pt.Text,
+            onSurfaceVariant = Pt.TextDim,
+            outline = Looks.now.line,
+            outlineVariant = Looks.now.line,
+            secondaryContainer = Pt.Green,
+            onSecondaryContainer = Looks.now.onAccent,
+            surfaceContainerHighest = Looks.now.line,
         ),
         content = content,
     )

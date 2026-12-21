@@ -1,0 +1,45 @@
+package com.sajeesh.puretone.carsound
+
+/** A sound profile: ten-band curve plus how much Richness (multi-band levelling) goes with it. */
+data class Preset(val name: String, val note: String, val richness: Float, val gains: List<Float>)
+
+data class Group(val name: String, val presets: List<Preset>)
+
+object Presets {
+    private fun p(name: String, note: String, richness: Float, vararg g: Float) =
+        Preset(name, note, richness, g.toList())
+
+    //                                                            31   62   125   250   500   1k    2k   4k    8k    16k
+    val GROUPS = listOf(
+        Group("Luxury", listOf(
+            p("CLA Style", "Warm, tight bass and a clean, open top", .3f, 4f, 4.5f, 2.5f, -.5f, -1f, 0f, 1f, 1.5f, 2.5f, 3.5f),
+            p("CLA Deep Bass", "The same character with a heavier low end", .35f, 7f, 7f, 4f, -.5f, -1.5f, 0f, 1f, 1.5f, 2.5f, 3.5f),
+            p("CLA Vocal", "Singers step forward", .3f, 2.5f, 3f, 1f, -1f, 0f, 1.5f, 2.5f, 2f, 2f, 2.5f),
+        )),
+        Group("BE 6 inspired", listOf(
+            p("BE 6 Signature", "Big cinema sound with clear voices", .45f, 5f, 5f, 3f, 0f, -.5f, 0f, 1f, 2f, 3f, 4f),
+            p("BE 6 Calm", "Soft and even, nothing sharp", .5f, 2f, 2f, 1.5f, .5f, 0f, 0f, -.5f, -1f, -.5f, 0f),
+            p("BE 6 Cozy", "Full and warm, gentle treble", .4f, 3.5f, 4f, 3f, 1.5f, .5f, 0f, 0f, -.5f, -1f, -1f),
+            p("BE 6 Club", "Hard-hitting bass and bright sparkle", .6f, 8f, 7.5f, 4.5f, 0f, -1.5f, -.5f, 1f, 2.5f, 3.5f, 3.5f),
+        )),
+        Group("Reference", listOf(
+            p("Harman Research", "Strong bass, smooth treble, after Harman's listening tests", 0f, 5f, 5f, 4f, 1.5f, 0f, 0f, 0f, 0f, -.5f, -1.5f),
+            p("Studio House Curve", "Slopes gently down, as studios tune their rooms", 0f, 3f, 3f, 2f, 1f, .5f, 0f, -.5f, -1f, -2f, -3f),
+            p("Concert Hall", "Natural body with a little air", .15f, 3f, 3f, 2f, 1f, 0f, 0f, .5f, 1f, 1.5f, 2f),
+            p("Stadium Live", "Punchy and forward, like a live show", .35f, 5.5f, 6f, 3f, 0f, -1f, .5f, 2f, 3f, 2.5f, 2f),
+        )),
+        Group("Music", listOf(
+            p("Film Melody", "Indian film songs: voice, strings and tabla", .3f, 3f, 4f, 2.5f, 0f, -.5f, 1f, 2.5f, 2.5f, 2.5f, 3f),
+            p("Arabic / Indian", "Clear voice and bright percussion", .25f, 3.5f, 3.5f, 2f, 0f, -.5f, 1f, 2.5f, 2f, 2.5f, 2f),
+            p("Electronic", "Deep sub-bass, scooped middle", .45f, 8f, 7f, 3f, -1f, -2f, -1f, .5f, 2f, 3.5f, 4f),
+            p("Acoustic", "Guitar, piano and oud, true and detailed", .15f, 1f, 1.5f, 1.5f, .5f, 0f, .5f, 1f, 1.5f, 2f, 2f),
+            p("Voice and Recitation", "Every word clear, rumble removed", .5f, -6f, -4f, -1f, .5f, .5f, 1.5f, 3f, 2.5f, 1f, 0f),
+        )),
+        Group("Driving", listOf(
+            p("Highway", "Stays full over road noise", .7f, 5f, 6f, 4.5f, 1.5f, 0f, .5f, 2f, 2.5f, 3f, 3f),
+            p("Night Drive", "Quiet bass and steady volume while others sleep", .8f, -2f, -1f, 0f, .5f, .5f, .5f, 1f, .5f, 0f, 0f),
+            p("Flat", "No change at all", 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        )),
+    )
+    val ALL = GROUPS.flatMap { it.presets }
+}
