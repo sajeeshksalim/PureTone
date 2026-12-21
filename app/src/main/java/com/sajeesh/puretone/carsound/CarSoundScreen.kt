@@ -283,7 +283,7 @@ private fun Missed(s: Settings, live: Live) {
     if (!show) return
     Card("This song isn't being shaped yet") {
         Text(
-            "Pause it and play it again. If this message stays, use whole-phone mode. " +
+            "Pause it and play it again. If this message stays, use whole-phone mode.",
             color = Dim, fontSize = 14.sp, lineHeight = 20.sp,
         )
         Button(onClick = { Store.update { it.copy(wholePhone = true) } }) { Text("Use whole-phone mode") }
