@@ -223,6 +223,7 @@ private fun SettingsTab(s: Settings) {
             }
         }
     }
+    BluetoothCard(s)
     Card("Options") {
         Toggle("Use without the car", "Try it with headphones or the phone speaker", s.everywhere) { v ->
             Store.update { it.copy(everywhere = v) }
@@ -265,6 +266,44 @@ private fun ThemeTile(k: Look, on: Boolean, modifier: Modifier) {
             listOf(18, 24, 14, 9, 12, 17, 21).forEach { Box(Modifier.weight(1f).height(it.dp).clip(RoundedCornerShape(2.dp)).background(k.accent)) }
         }
         Text(k.name, color = k.ink, fontSize = 13.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BluetoothCard(s: Settings) {
+    val c = LocalContext.current
+    var outs by remember { mutableStateOf(CarLink.devices(c)) }
+    LifecycleResumeEffect(Unit) { outs = CarLink.devices(c); onPauseOrDispose { } }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); outs = CarLink.devices(c) } }
+    Card("Turn on with") {
+        listOf(
+            Triple(CarLink.AA_ONLY, "Android Auto only", "Plain Bluetooth never turns Car Sound on"),
+            Triple(CarLink.MY_CAR, "Android Auto or my car's Bluetooth", "Earbuds and other speakers are left alone"),
+            Triple(CarLink.ANY_BT, "Android Auto or any Bluetooth", "Also earbuds and speakers. Car tuning will be used on them too"),
+        ).forEach { (mode, title, sub) ->
+            Row(
+                Modifier.fillMaxWidth().selectable(s.btMode == mode) { Store.update { it.copy(btMode = mode) } },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(s.btMode == mode, onClick = null)
+                Spacer(Modifier.width(8.dp))
+                Column { Text(title, fontSize = 15.sp); Text(sub, color = Dim, fontSize = 13.sp) }
+            }
+        }
+        if (s.btMode == CarLink.MY_CAR) {
+            HorizontalDivider(color = Line)
+            Text("Your car's Bluetooth", fontSize = 15.sp)
+            Text(
+                s.btCarName.ifBlank { "Not known yet. It is learned the next time Android Auto connects, or choose it below while the phone is connected to the car's Bluetooth." },
+                color = if (s.btCarName.isBlank()) Dim else Amber, fontSize = 14.sp, lineHeight = 20.sp,
+            )
+            CarLink.choices(outs).filter { !CarLink.same(it, s.btCarName, s.btCarAddress) }.forEach { o ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Connected now: ${o.name}", Modifier.weight(1f), color = Dim, fontSize = 13.sp)
+                    TextButton(onClick = { Store.update { it.copy(btCarName = o.name, btCarAddress = o.address) } }) { Text("This is my car") }
+                }
+            }
+        }
     }
 }
 
@@ -326,9 +365,9 @@ private fun Status(s: Settings, live: Live) {
     }.distinct()
     val title = when {
         !s.on -> "Equalizer off"
-        live.active && live.car -> "On in the car"
+        live.active && live.car -> if (live.via == "Android Auto" || live.via.isEmpty()) "On in the car" else "On in the car (Bluetooth)"
         live.active -> "On"
-        else -> "Waiting for Android Auto"
+        else -> "Waiting for the car"
     }
     val detail = live.error ?: when {
         !s.on -> "Music plays without any change"

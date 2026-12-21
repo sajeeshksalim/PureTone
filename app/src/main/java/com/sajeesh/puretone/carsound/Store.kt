@@ -30,6 +30,11 @@ data class Settings(
     val tuneOn: Boolean = false,
     val tuneStrength: Float = 1f,
     val tuneNote: String = "",
+    /** Also count as "in the car" over Bluetooth: CarLink.AA_ONLY, MY_CAR or ANY_BT. */
+    val btMode: Int = CarLink.MY_CAR,
+    /** The car's Bluetooth, learned while Android Auto is on or chosen by hand. */
+    val btCarName: String = "",
+    val btCarAddress: String = "",
     /** Where the subwoofer was found last time. */
     val subNote: String = "",
 ) {
@@ -74,6 +79,10 @@ object Store {
             tuneStrength = prefs.getFloat("tuneStrength", 1f),
             tuneNote = prefs.getString("tuneNote", "")!!,
             subNote = prefs.getString("subNote", "")!!,
+            btMode = prefs.getInt("btMode", CarLink.MY_CAR),
+            // Start from the car PureTone's welcome already knows, if any
+            btCarName = prefs.getString("btCarName", null) ?: com.sajeesh.puretone.welcome.WelcomeStore.state.value.carName.orEmpty(),
+            btCarAddress = prefs.getString("btCarAddress", null) ?: com.sajeesh.puretone.welcome.WelcomeStore.state.value.carAddress.orEmpty(),
         )
     }
 
@@ -103,6 +112,9 @@ object Store {
             .putFloat("tuneStrength", n.tuneStrength)
             .putString("tuneNote", n.tuneNote)
             .putString("subNote", n.subNote)
+            .putInt("btMode", n.btMode)
+            .putString("btCarName", n.btCarName)
+            .putString("btCarAddress", n.btCarAddress)
             .putString("mySound", n.mySound?.joinToString(","))
             .apply()
     }

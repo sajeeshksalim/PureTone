@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
 data class Live(
     val running: Boolean = false,
     val car: Boolean = false,
+    /** "Android Auto" or the car's Bluetooth name. */
+    val via: String = "",
     val active: Boolean = false,
     /** Package names whose sound is being shaped right now. */
     val apps: List<String> = emptyList(),
@@ -42,6 +44,7 @@ object Engine {
     private val tries = HashMap<Int, Int>()                // failed attempts, for retrying
     private val fx = HashMap<Int, DynamicsProcessing>()
     private var car = false
+    private var via = ""
     private var bypass = false
     private var playing = false
     private var pureTonePlaying = false
@@ -77,7 +80,8 @@ object Engine {
     fun setTest(s: Settings?) = h.post { test = s; sync(); fx.forEach { (id, e) -> push(e, id) } }
     fun setBypass(v: Boolean) = h.post { bypass = v; sync() }
 
-    fun setCar(v: Boolean) = h.post {
+    fun setCar(v: Boolean, how: String = "") = h.post {
+        if (v && how != via) { via = how; sync() }
         if (v != car) {
             car = v
             sync()
@@ -108,7 +112,7 @@ object Engine {
         release(fx.keys.filter { it !in wanted })
         for (id in wanted) if (id !in fx && (tries[id] ?: 0) < MAX_TRIES) attach(id)
         _live.value = Live(
-            running, car, active,
+            running, car, via, active,
             if (s.wholePhone) emptyList() else fx.keys.mapNotNull { all[it] }.filter { it != TEST }.distinct(),
             if (active && !bypass && fx.isEmpty()) error else null,
             playing,

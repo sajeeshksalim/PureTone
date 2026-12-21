@@ -95,7 +95,8 @@ class EndToEndTest {
         old.forEach { Engine.close(it) }   // in case an announcement arrived after its song ended
     }
 
-    @After fun end() { stop(); c.contentResolver.call(Uri.parse("content://androidx.car.app.connection"), "stop", null, null); car(0) }
+    @After fun end() { CarLink.fake = null; endOld() }
+    private fun endOld() { stop(); c.contentResolver.call(Uri.parse("content://androidx.car.app.connection"), "stop", null, null); car(0) }
 
     @Test fun turnsOnAndOffWithAndroidAuto() {
         play(1000.0)
@@ -130,6 +131,24 @@ class EndToEndTest {
         }
         Log.i("EQTEST", "dips in 60 readings: equalizer off ${off.toList()}, on ${on.toList()}")
         assertTrue("off ${off.toList()} on ${on.toList()}", on.min() <= off.min() + 6)
+    }
+
+    @Test fun turnsOnWithTheCarsBluetoothToo() {
+        val acadia = Out(8, "GMC Acadia", "AA:BB:CC:DD:EE:FF")
+        fun bt(vararg o: Out) { CarLink.fake = o.toList(); car(0) }
+        // Learned while Android Auto is on: the car's calls connection is there
+        Store.update { it.copy(btCarName = "", btCarAddress = "", btMode = CarLink.MY_CAR) }
+        CarLink.fake = listOf(acadia.copy(type = 7)); car(2)
+        waitFor("learned") { Store.settings.value.btCarName == "GMC Acadia" }
+        play(1000.0)
+        bt(acadia)
+        waitFor("on over Bluetooth") { Engine.live.value.run { car && active && via == "GMC Acadia" && "test.music" in apps } }
+        bt(Out(8, "Galaxy Buds3 Pro", "11:22:33:44:55:66"))
+        waitFor("earbuds ignored") { !Engine.live.value.active }
+        Store.update { it.copy(btMode = CarLink.ANY_BT) }
+        waitFor("any Bluetooth") { Engine.live.value.active }
+        bt()
+        waitFor("off when Bluetooth goes") { !Engine.live.value.active }
     }
 
     @Test fun soundIsReallyShaped() {

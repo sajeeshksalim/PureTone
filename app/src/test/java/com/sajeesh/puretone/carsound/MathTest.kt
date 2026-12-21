@@ -78,6 +78,21 @@ class MathTest {
         }
     }
 
+    @Test fun knowsTheCarByItsBluetooth() {
+        val car = Out(8, "GMC Acadia", "AA:BB:CC:DD:EE:FF"); val buds = Out(8, "Galaxy Buds3 Pro", "11:22:33:44:55:66")
+        val calls = Out(7, "GMC Acadia", "AA:BB:CC:DD:EE:FF")
+        val mine = Settings(btMode = CarLink.MY_CAR, btCarName = "GMC Acadia", btCarAddress = "AA:BB:CC:DD:EE:FF")
+        assertEquals(car, CarLink.music(listOf(buds, car), mine))
+        assertNull(CarLink.music(listOf(buds), mine))
+        assertNull(CarLink.music(listOf(calls), mine))                       // a phone call alone isn't music
+        assertNull(CarLink.music(listOf(car), mine.copy(btMode = CarLink.AA_ONLY)))
+        assertEquals(buds, CarLink.music(listOf(buds), mine.copy(btMode = CarLink.ANY_BT)))
+        // A hidden address still matches by name
+        assertEquals(car.copy(address = ""), CarLink.music(listOf(car.copy(address = "")), mine))
+        assertEquals(calls, CarLink.learn(listOf(calls), Settings(btCarName = "")))
+        assertNull(CarLink.learn(listOf(buds), mine))                        // never overwrites a known car
+    }
+
     @Test fun findsOnlyMusicSessions() {
         fun l(uid: Int, st: String, u: String, id: Int) =
             "  AudioPlaybackConfiguration piid:15 deviceIds:[3] type:android.media.AudioTrack u/pid:$uid/99 state:$st " +

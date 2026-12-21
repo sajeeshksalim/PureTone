@@ -196,7 +196,7 @@ object AutoTune {
     private fun run(c: Context, script: suspend (Rig) -> Unit) {
         if (busy) return
         if (!Engine.live.value.car) {
-            _stage.value = Stage.Problem("Connect Android Auto first, so the test sound comes from the car's speakers.")
+            _stage.value = Stage.Problem("Connect to the car first, with Android Auto or the car's Bluetooth, so the test sound comes from the car's speakers.")
             return
         }
         CarCheck.stop()

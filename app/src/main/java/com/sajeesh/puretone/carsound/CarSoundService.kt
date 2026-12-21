@@ -5,6 +5,8 @@ import android.content.*
 import android.content.pm.ServiceInfo
 import android.database.Cursor
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.audiofx.AudioEffect
@@ -51,6 +53,10 @@ class CarSoundService : Service() {
             rescan()
         }
     }
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = askCar()
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = askCar()
+    }
     private val events = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == CAR_UPDATED) askCar() else SessionReceiver.handle(i)
@@ -79,6 +85,8 @@ class CarSoundService : Service() {
             addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         }, ContextCompat.RECEIVER_EXPORTED)
         getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(playback, null)
+        // Bluetooth connecting or disconnecting changes whether we're in the car
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(devices, null)
         report(getSystemService(AudioManager::class.java).activePlaybackConfigurations)
         Engine.setRunning(true)
         askCar()
@@ -90,6 +98,8 @@ class CarSoundService : Service() {
             }
         }
         scope.launch { Store.settings.collect { Engine.settingsChanged() } }
+        // A change of Bluetooth choice can change whether we're in the car
+        scope.launch { Store.settings.map { it.btMode to it.btCarName }.distinctUntilChanged().collect { askCar() } }
         scope.launch {
             combine(Store.settings, Engine.live) { s, l -> Triple(s.on, s.preset, l.active to l.car) }
                 .distinctUntilChanged()
@@ -116,7 +126,13 @@ class CarSoundService : Service() {
                         } ?: 0
                 } catch (_: Exception) { 0 }
             }
-            Engine.setCar(type == PROJECTION)
+            val aa = type == PROJECTION
+            val outs = CarLink.devices(this@CarSoundService)
+            if (aa) CarLink.learn(outs, Store.settings.value)?.let { o ->
+                Store.update { it.copy(btCarName = o.name, btCarAddress = o.address) }
+            }
+            val bt = CarLink.music(outs, Store.settings.value)
+            Engine.setCar(aa || bt != null, if (aa) "Android Auto" else bt?.name ?: "")
         }
     }
 
@@ -127,7 +143,7 @@ class CarSoundService : Service() {
             !s.on -> "Car Sound is off"
             l.active && l.car -> "Car Sound on in the car"
             l.active -> "Car Sound on"
-            else -> "Waiting for Android Auto"
+            else -> "Waiting for the car"
         }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).putExtra(MainActivity.OPEN, MainActivity.CAR_SOUND), PendingIntent.FLAG_IMMUTABLE
@@ -150,6 +166,7 @@ class CarSoundService : Service() {
     override fun onDestroy() {
         unregisterReceiver(events)
         getSystemService(AudioManager::class.java).unregisterAudioPlaybackCallback(playback)
+        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(devices)
         Engine.setRunning(false)
         scanThread.quitSafely()
         scope.cancel()
