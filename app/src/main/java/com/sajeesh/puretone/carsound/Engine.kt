@@ -55,6 +55,10 @@ object Engine {
     @Volatile var attached: List<String> = emptyList()
         private set
     private var test: Settings? = null
+    private var drive: FloatArray? = null                  // Drive Mode's changes, one per slider
+    private var driveSent: FloatArray? = null              // what the equalizers have been given
+    private var reserve = 0f
+    private var demo = false
     private var running = false
     private var error: String? = null
 
@@ -78,6 +82,24 @@ object Engine {
 
     /** The car sound check uses its own settings for a few seconds; null ends it. */
     fun setTest(s: Settings?) = h.post { test = s; sync(); fx.forEach { (id, e) -> push(e, id) } }
+    /**
+     * Drive Mode's changes on top of the profile; null when it is off. It calls every second, but the
+     * equalizers are only touched for a step worth making, each one too small to hear.
+     */
+    fun setDrive(g: FloatArray?, room: Float) = h.post {
+        val old = driveSent
+        drive = g
+        if ((g == null) != (old == null) || room != reserve) {
+            reserve = room; driveSent = g
+            fx.forEach { (id, e) -> push(e, id) }
+        } else if (g != null && old != null && g.indices.any { kotlin.math.abs(g[it] - old[it]) >= .2f }) {
+            driveSent = g
+            fx.forEach { (id, e) -> try { shape(e, settingsFor(id), g) } catch (x: Exception) { Log.w(TAG, "drive step failed", x) } }
+        }
+    }
+    /** The pretend drive works without the car. */
+    fun setDemo(v: Boolean) = h.post { demo = v; sync() }
+
     fun setBypass(v: Boolean) = h.post { bypass = v; sync() }
 
     fun setCar(v: Boolean, how: String = "") = h.post {
@@ -102,7 +124,7 @@ object Engine {
 
     private fun sync() {
         val s = test ?: Store.settings.value
-        val active = running && s.on && (car || s.everywhere)
+        val active = running && s.on && (car || s.everywhere || demo)
         val all = found + known
         val wanted: Set<Int> = when {
             !active || (bypass && test == null) -> emptySet()
@@ -156,18 +178,29 @@ object Engine {
         return if (s.pureToneOwnEq) s.copy(gains = List(10) { 0f }, richness = 0f, streaming = false) else s.copy(streaming = false)
     }
 
+    /** The fine curve for left and right: profile, car tuning and, on the move, Drive Mode. */
+    private fun fine(s: Settings, drive: FloatArray?): List<FloatArray> {
+        // Auto Tune describes the car, so headphones never get it
+        val tuned = s.tuneOn && (car || test != null)
+        val curve = if (drive == null) s.curve else s.curve.mapIndexed { i, g -> g + drive[i] }
+        return listOf(s.tuneL, s.tuneR).map { EqMath.fineGains(curve, it.takeIf { tuned }, s.tuneStrength) }
+    }
+
+    private fun shape(e: DynamicsProcessing, s: Settings, drive: FloatArray?) {
+        for ((ch, g) in fine(s, drive).withIndex()) {
+            val eq = DynamicsProcessing.Eq(true, true, EqMath.BANDS)
+            for (i in g.indices) eq.setBand(i, DynamicsProcessing.EqBand(true, EqMath.edge(i), g[i]))
+            e.setPreEqByChannelIndex(ch, eq)
+        }
+    }
+
     private fun push(e: DynamicsProcessing, id: Int) {
         val s = settingsFor(id)
         val t0 = android.os.SystemClock.elapsedRealtime()
         try {
-            // Auto Tune describes the car, so headphones never get it
-            val tuned = s.tuneOn && (car || test != null)
-            val fine = listOf(s.tuneL, s.tuneR).map { EqMath.fineGains(s.curve, it.takeIf { tuned }, s.tuneStrength) }
-            for ((ch, g) in fine.withIndex()) {
-                val eq = DynamicsProcessing.Eq(true, true, EqMath.BANDS)
-                for (i in g.indices) eq.setBand(i, DynamicsProcessing.EqBand(true, EqMath.edge(i), g[i]))
-                e.setPreEqByChannelIndex(ch, eq)
-            }
+            val moving = drive.takeIf { test == null }
+            shape(e, s, moving)
+            val fine = fine(s, null)
             val mbc = DynamicsProcessing.Mbc(true, true, EqMath.RICH_EDGES.size)
             for (i in EqMath.RICH_EDGES.indices) {
                 val (ratio, makeup) = EqMath.richness(i, s.richness)
@@ -179,7 +212,7 @@ object Engine {
             e.setMbcAllChannelsTo(mbc)
             // Peaks above -1 dB are held back, both sides together so the image doesn't shift.
             e.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
-            val base = EqMath.headroom(fine[0].toList() + fine[1].toList()) + s.level
+            val base = EqMath.headroom(fine[0].toList() + fine[1].toList()) + s.level - (if (moving != null) reserve else 0f)
             val (l, r) = EqMath.balance(s.balance)
             e.setInputGainbyChannel(0, base + l)
             e.setInputGainbyChannel(1, base + r)

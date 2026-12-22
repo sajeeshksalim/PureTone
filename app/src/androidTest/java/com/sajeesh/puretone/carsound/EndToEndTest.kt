@@ -166,6 +166,71 @@ class EndToEndTest {
             assertEquals("at $hz Hz", want + head, gain(hz), 1.0)
     }
 
+    /** GPS speed in, sound out, on music that belongs to another app. */
+    @Test fun driveModeFollowsTheSpeedInAnotherApp() {
+        val pkg = "com.sajeesh.puretone"
+        for (p in listOf("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION")) sh("pm grant $pkg android.permission.$p")
+        sh("appops set $pkg android:mock_location allow")
+        val lm = c.getSystemService(android.location.LocationManager::class.java)
+        val names = listOf("fused", "gps")
+        var kmh = 0f
+        var feeding = true
+        names.forEach { lm.addTestProvider(it, false, false, false, false, false, true, true, 1, 1); lm.setTestProviderEnabled(it, true) }
+        val feed = kotlin.concurrent.thread {
+            while (feeding) {
+                for (n in names) lm.setTestProviderLocation(n, android.location.Location(n).apply {
+                    latitude = 27.0; longitude = 49.6; accuracy = 3f; speed = kmh / 3.6f
+                    time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
+                })
+                Thread.sleep(400)
+            }
+        }
+        try {
+            DriveMode.pace = 10f; DriveMode.minute = { 720 }
+            val b = c.contentResolver.call(fake, "play", "62", null)!!
+            c.sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, b.getInt("session")).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, "other.music"))
+            Store.choose(Store.PRESETS.last())
+            car(2)
+            waitFor("other app picked up") { Engine.live.value.apps.isNotEmpty() }
+            Thread.sleep(8000)                       // past the re-attach after connecting
+            val off = level()
+            Store.update { it.copy(drive = true) }
+            waitFor("speed read") { DriveMode.live.value.speed == 0 }
+            val parked = level()
+            kmh = 120f
+            waitFor("highway") { DriveMode.live.value.run { label == DriveMath.HIGHWAY_LABEL && shape[1] == 3.5f } }
+            val highway = level()
+            DriveMode.minute = { 21 * 60 }
+            waitFor("night") { DriveMode.live.value.run { label.endsWith("night") && shape[1] == 2.5f } }
+            val night = level()
+            Store.update { it.copy(drive = false) }
+            waitFor("off") { !DriveMode.live.value.running }
+            val again = level()
+            Log.i("EQTEST", "drive mode at 62 Hz in ${Engine.live.value.apps}: off=$off parked=$parked highway=$highway night=$night off again=$again")
+            assertEquals("room kept free", -3.5, parked - off, .7)
+            assertEquals("highway bass", 3.5, highway - parked, .7)
+            assertEquals("softer at night", -1.0, night - highway, .7)
+            assertEquals("gone when off", 0.0, again - off, .5)
+            Engine.close(b.getInt("session"))
+        } finally {
+            feeding = false; feed.join()
+            names.forEach { lm.removeTestProvider(it) }
+            DriveMode.pace = 1f; DriveMode.minute = { java.time.LocalTime.now().run { hour * 60 + minute } }
+        }
+    }
+
+    /** The pretend drive must work at home, without the car, and leave nothing behind. */
+    @Test fun pretendDriveWorksWithoutTheCar() {
+        play(1000.0)
+        Store.update { it.copy(drive = true) }
+        DriveMode.startDemo()
+        waitFor("attached without the car") { Engine.live.value.run { !car && "test.music" in apps } }
+        waitFor("highway step") { DriveMode.live.value.label.startsWith("3 of 5") }
+        waitFor("finished", 40000) { !DriveMode.live.value.demo }
+        waitFor("equalizer off again") { !Engine.live.value.active }
+    }
+
     private val fake = Uri.parse("content://androidx.car.app.connection")
 
     /** The case that matters: the music belongs to a different app, as with Spotify and YouTube Music. */

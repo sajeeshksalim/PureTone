@@ -152,6 +152,11 @@ class ScreensTest {
         }
         for (g in listOf("World Class", "Reference", "Music")) { tap(g); shot("group-$g") }
         tap("World Class"); tap("Burmester High-End"); assertEquals("Burmester High-End", Store.settings.value.preset)
+        tap("Sound"); tap("Sound follows your drive"); assertTrue(Store.settings.value.drive); shot("drive-1-on")
+        tap("Strong"); assertEquals(1.5f, Store.settings.value.driveStrength, 0f)
+        tap("Try a drive"); Thread.sleep(20000); shot("drive-2-trying"); tap("Stop the drive")
+        assertFalse(DriveMode.live.value.demo)
+        tap("Sound follows your drive"); assertFalse(Store.settings.value.drive)
         // The theme reaches all of PureTone, not only Car Sound
         tap("Options"); tap("Royal Violet"); tap("Home"); shot("home-violet"); tap("Your Library"); shot("library-violet")
         tap("Car Sound"); tap("Options"); tap("PureTone Green"); tap("Home"); shot("home-green")

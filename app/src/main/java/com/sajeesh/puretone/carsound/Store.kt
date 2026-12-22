@@ -37,6 +37,9 @@ data class Settings(
     val btCarAddress: String = "",
     /** Where the subwoofer was found last time. */
     val subNote: String = "",
+    /** Drive Mode: speed, traffic and time of day shape the sound. */
+    val drive: Boolean = false,
+    val driveStrength: Float = 1f,
 ) {
     /** The curve that is really applied: sliders plus the streaming lift. */
     val curve: List<Float>
@@ -79,6 +82,8 @@ object Store {
             tuneStrength = prefs.getFloat("tuneStrength", 1f),
             tuneNote = prefs.getString("tuneNote", "")!!,
             subNote = prefs.getString("subNote", "")!!,
+            drive = prefs.getBoolean("drive", false),
+            driveStrength = prefs.getFloat("driveStrength", 1f),
             btMode = prefs.getInt("btMode", CarLink.MY_CAR),
             // Start from the car PureTone's welcome already knows, if any
             btCarName = prefs.getString("btCarName", null) ?: com.sajeesh.puretone.welcome.WelcomeStore.state.value.carName.orEmpty(),
@@ -112,6 +117,8 @@ object Store {
             .putFloat("tuneStrength", n.tuneStrength)
             .putString("tuneNote", n.tuneNote)
             .putString("subNote", n.subNote)
+            .putBoolean("drive", n.drive)
+            .putFloat("driveStrength", n.driveStrength)
             .putInt("btMode", n.btMode)
             .putString("btCarName", n.btCarName)
             .putString("btCarAddress", n.btCarAddress)

@@ -32,13 +32,23 @@ AA=content://androidx.car.app.connection
 adb root; sleep 3; adb wait-for-device
 adb shell input keyevent HOME
 adb shell content call --uri $AA --method set --arg 0
-adb shell 'kill $(pidof com.sajeesh.puretone)'; sleep 2
+# Drive Mode on, so this also shows it works with the app closed
+for p in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION ACCESS_BACKGROUND_LOCATION; do adb shell pm grant $PKG android.permission.$p; done
+adb shell settings put secure location_mode 3
+adb shell 'kill $(pidof com.sajeesh.puretone)'; sleep 1
+adb shell "sed -i -e '/name=\"drive\"/d' -e 's#</map>#<boolean name=\"drive\" value=\"true\" /></map>#' /data/data/$PKG/shared_prefs/equalizer.xml"
+adb shell cat /data/data/$PKG/shared_prefs/equalizer.xml | grep '"drive"'
+sleep 1
 adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $PKG/.carsound.StartReceiver; sleep 4
 status() { adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | grep -m1 "android.title="; }
 echo "after restart: $(status)" | tee out/auto.txt
 adb shell content call --uri $AA --method set --arg 2
 adb shell am broadcast -a androidx.car.app.connection.action.CAR_CONNECTION_UPDATED; sleep 3
 echo "car connected: $(status)" | tee -a out/auto.txt
+# 120 km/h (65 knots) heading north, one GPS fix a second
+for i in $(seq 1 25); do adb emu geo fix 49.6 $(python3 -c "print(27 + $i * .0003)") 10 10 65 >/dev/null; sleep 1; done
+echo "app closed, 120 km/h: $(adb shell dumpsys notification --noredact | grep -A40 "pkg=$PKG" | grep -m1 'android.text=')" | tee -a out/auto.txt
+adb shell dumpsys activity services $PKG | grep -iE 'isForeground|types=' | tee -a out/auto.txt
 adb shell pm clear $PKG; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS; adb shell pm grant $PKG android.permission.READ_MEDIA_AUDIO
 SID=$(adb shell content call --uri $AA --method play --arg 250 | grep -o 'session=[0-9]*' | cut -d= -f2); echo "session $SID"
 adb shell am start -W -n $PKG/.MainActivity --es open car_sound; sleep 2
@@ -49,4 +59,4 @@ for n in 3; do adb shell input swipe 1040 1900 1040 500 600; sleep 2; adb exec-o
 adb shell content call --uri $AA --method set --arg 0
 adb shell am broadcast -a androidx.car.app.connection.action.CAR_CONNECTION_UPDATED; sleep 3
 echo "car gone: $(status)" | tee -a out/auto.txt
-grep -q "after restart.*Waiting" out/auto.txt && grep -q "car connected.*on in the car" out/auto.txt && grep -q "car gone.*Waiting" out/auto.txt
+grep -q "120 km/h.*Open highway" out/auto.txt && grep -q "after restart.*Waiting" out/auto.txt && grep -q "car connected.*on in the car" out/auto.txt && grep -q "car gone.*Waiting" out/auto.txt

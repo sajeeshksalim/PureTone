@@ -98,21 +98,37 @@ class CarSoundService : Service() {
             }
         }
         scope.launch { Store.settings.collect { Engine.settingsChanged() } }
+        // Drive Mode reads the speed only while it is on and the car is connected
+        scope.launch {
+            combine(Store.settings, Engine.live) { s, l -> s.on && s.drive && l.car }.distinctUntilChanged().collectLatest { go ->
+                if (!go) return@collectLatest
+                try { DriveMode.run(this@CarSoundService) { driving = true; foreground() } }
+                finally { if (driving) { driving = false; foreground() } }
+            }
+        }
         // A change of Bluetooth choice can change whether we're in the car
         scope.launch { Store.settings.map { it.btMode to it.btCarName }.distinctUntilChanged().collect { askCar() } }
         scope.launch {
-            combine(Store.settings, Engine.live) { s, l -> Triple(s.on, s.preset, l.active to l.car) }
+            combine(Store.settings, Engine.live, DriveMode.live) { s, l, d -> listOf(s.on, s.preset, l.active, l.car, d.label) }
                 .distinctUntilChanged()
                 .collect { getSystemService(NotificationManager::class.java).notify(1, note()) }
         }
     }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(1, note())
+        foreground()
         if (i?.action == TOGGLE) Store.update { it.copy(on = !it.on) }
         askCar()
         return START_STICKY
+    }
+
+    private var driving = false
+
+    private fun foreground() {
+        val base = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        // Android refuses the location type when the app is closed and location isn't allowed all the time
+        if (driving) try { return startForeground(1, note(), base or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) } catch (_: Exception) {}
+        if (base != 0) startForeground(1, note(), base) else startForeground(1, note())
     }
 
     private fun askCar() {
@@ -154,7 +170,7 @@ class CarSoundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.cs_stat)
             .setContentTitle(title)
-            .setContentText(s.preset)
+            .setContentText(listOf(s.preset, DriveMode.live.value.label).filter { it.isNotEmpty() }.joinToString(" · "))
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)

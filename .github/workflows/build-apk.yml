@@ -57,4 +57,7 @@ jobs:
           files: |
             PureTone.apk
             out/*.png
-          make_latest: true
+          # Builds from a test branch never replace the normal download
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          target_commitish: ${{ github.sha }}
+          make_latest: ${{ github.ref == 'refs/heads/main' }}

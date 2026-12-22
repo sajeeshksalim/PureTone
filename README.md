@@ -10,6 +10,11 @@ Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or
   Left/right balance, Auto Tune with the phone microphone, Speaker check, Subwoofer finder, car sound check,
   and app themes for all of PureTone. PureTone's own songs use the Car Sound profile in the car, or keep
   PureTone's equalizer (Car Sound, Options). Nothing recorded is stored.
+- **Drive Mode** (Car Sound, Sound): the sound follows the drive in every music app Car Sound shapes, including
+  Spotify and YouTube Music. Fuller bass and clearer vocals on the highway, relaxed in slow traffic, softer at
+  night, a little brighter after two hours. Changes glide over about 25 seconds and a red light doesn't count as
+  traffic. Speed comes from the phone's GPS, only while the car is connected, and is never stored. **Try a drive**
+  plays the changes at home on any song. Turn off the car's own speed-based volume so the two don't add up.
 - Plays **FLAC, WAV, ALAC, AIFF** (and MP3 / M4A / OGG) from your phone storage or SD card
 - **Android Auto**: browse All songs · Lossless only · Albums · Artists · Folders on the car screen
 - **EQ OFF = pure mode**: audio is passed through byte-for-byte, nothing added or removed

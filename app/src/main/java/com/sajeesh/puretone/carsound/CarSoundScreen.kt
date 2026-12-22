@@ -115,6 +115,7 @@ private fun SoundTab(s: Settings, live: Live) {
     Status(s, live)
     Missed(s, live)
     Setup()
+    DriveCard(s, live)
     Profiles(s)
     Card(if (s.preset == "Custom") "Your own tuning" else s.preset) {
         Bands(s.gains)
@@ -366,6 +367,7 @@ private fun Status(s: Settings, live: Live) {
     }.distinct()
     val title = when {
         !s.on -> "Equalizer off"
+        live.active && !live.car && !s.everywhere -> "Trying Drive Mode"
         live.active && live.car -> if (live.via == "Android Auto" || live.via.isEmpty()) "On in the car" else "On in the car (Bluetooth)"
         live.active -> "On"
         else -> "Waiting for the car"
@@ -542,7 +544,7 @@ private fun Setup() {
 }
 
 @Composable
-private fun Step(title: String, sub: String, go: () -> Unit) {
+fun Step(title: String, sub: String, go: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp)
