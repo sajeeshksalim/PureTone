@@ -130,7 +130,7 @@ private fun SoundTab(s: Settings, live: Live) {
         )
         if (live.active) Compare()
         HorizontalDivider(color = Line)
-        Toggle("Streaming Enhance", "Lifts the fine treble and deep bass that Spotify and YouTube Music soften. It can't bring back detail that is gone.", s.streaming) { v ->
+        Toggle("Streaming Enhance", "Lifts the fine treble and deep bass that Spotify and YouTube Music soften. It can't bring back detail that is gone. Not needed with Apple Music Lossless.", s.streaming) { v ->
             Store.update { it.copy(streaming = v) }
         }
     }
@@ -244,6 +244,7 @@ private fun SettingsTab(s: Settings) {
     Card("Best quality from your music apps") {
         Tip("Spotify", "Profile picture, Settings, Media Quality. Choose Lossless if your plan has it, otherwise Very High, for mobile data too.")
         Tip("YouTube Music", "Profile picture, Settings, Data saving. Set mobile network and Wi-Fi to Always High.")
+        Tip("Apple Music", APPLE_TIP + " In Audio Quality, turn on Lossless Audio.")
         Tip("Avoid doubling", "Keep Spotify's own equalizer and any other equalizer app off.")
     }
 }
@@ -317,10 +318,15 @@ private fun Tip(title: String, text: String) {
     }
 }
 
+private const val APPLE_TIP = "Three-dot menu, Settings. Turn Crossfade on and Dolby Atmos off, otherwise it may not tell " +
+    "the equalizer about every song."
+
 /** Says so plainly when music plays but no app has been picked up. */
 @Composable
 private fun Missed(s: Settings, live: Live) {
     val now = live.active && live.otherPlaying && live.apps.none { it != Engine.PLAYER } && !s.wholePhone && live.error == null
+    val c = LocalContext.current
+    val apple = remember { try { c.packageManager.getPackageInfo(Engine.APPLE, 0); true } catch (_: Exception) { false } }
     var show by remember { mutableStateOf(false) }
     LaunchedEffect(now) { show = false; if (now) { kotlinx.coroutines.delay(4000); show = true } }
     if (!show) return
@@ -329,6 +335,7 @@ private fun Missed(s: Settings, live: Live) {
             "Pause it and play it again. If this message stays, use whole-phone mode.",
             color = Dim, fontSize = 14.sp, lineHeight = 20.sp,
         )
+        if (apple) Tip("If this is Apple Music", APPLE_TIP + " If songs are still missed, use the computer step in Options.")
         Button(onClick = { Store.update { it.copy(wholePhone = true) } }) { Text("Use whole-phone mode") }
     }
 }

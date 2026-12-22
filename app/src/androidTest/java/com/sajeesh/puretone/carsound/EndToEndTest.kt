@@ -220,6 +220,28 @@ class EndToEndTest {
         }
     }
 
+    /** Apple Music says "ended" and plays on, on the same session. The equalizer has to stay. */
+    @Test fun keepsShapingAppleMusicAfterItSaysEnded() {
+        car(2)
+        fun say(what: String, id: Int) = c.sendBroadcast(Intent(what).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, id).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, Engine.APPLE))
+        val first = play(1000.0, announce = false)
+        say(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, first)
+        waitFor("picked up") { Engine.APPLE in Engine.live.value.apps }
+        Store.choose(Store.PRESETS.last()); val flat = level()
+        say(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, first)
+        waitFor("not claimed any more") { Engine.APPLE !in Engine.live.value.apps }
+        Store.update { it.copy(gains = List(10) { i -> if (i == 5) -9f else 0f }) }; val shaped = level()
+        Log.i("EQTEST", "Apple Music after 'ended': flat=$flat shaped=$shaped")
+        assertEquals(-9.0, shaped - flat, 1.0)
+        // The next song that is announced takes over, and the old session is let go
+        val second = play(1000.0, announce = false)
+        say(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, second)
+        waitFor("next song") { Engine.live.value.apps == listOf(Engine.APPLE) && Engine.attached.count { it == Engine.APPLE } == 1 }
+        say(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, second)
+        Engine.open(second, "test.music"); Engine.close(second)
+    }
+
     /** The pretend drive must work at home, without the car, and leave nothing behind. */
     @Test fun pretendDriveWorksWithoutTheCar() {
         play(1000.0)

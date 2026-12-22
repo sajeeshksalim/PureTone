@@ -33,6 +33,11 @@ object Engine {
     const val PLAYER = "PureTone"
     /** Test sound from the sound check, Auto Tune and the subwoofer finder. */
     const val TEST = "carsound.test"
+    /**
+     * Apple Music is known to leave out the announcement for later songs. In case it plays on over the same
+     * session, the equalizer stays there after "ended", until Apple Music announces a newer session.
+     */
+    const val APPLE = "com.apple.android.music"
     private const val WHOLE_PHONE = 0
     private const val MAX_TRIES = 6
 
@@ -40,6 +45,7 @@ object Engine {
     private val h = Handler(thread.looper)
 
     private val known = LinkedHashMap<Int, String>()       // announced by the music apps
+    private val ended = HashSet<Int>()                     // Apple Music sessions kept after "ended"
     private var found = emptyMap<Int, String>()            // found by the full scan
     private val tries = HashMap<Int, Int>()                // failed attempts, for retrying
     private val fx = HashMap<Int, DynamicsProcessing>()
@@ -68,13 +74,18 @@ object Engine {
     fun open(session: Int, pkg: String) = h.post {
         if (session > 0) {
             known.remove(session)
+            if (pkg == APPLE) { ended.forEach { known.remove(it) }; ended.clear() }
+            ended.remove(session)
             known[session] = pkg
             tries.remove(session)
             while (known.size > 12) known.remove(known.keys.first())   // forget apps long gone
             sync()
         }
     }
-    fun close(session: Int) = h.post { known.remove(session); tries.remove(session); sync() }
+    fun close(session: Int) = h.post {
+        if (known[session] == APPLE) ended.add(session) else { known.remove(session); tries.remove(session) }
+        sync()
+    }
     fun scanned(m: Map<Int, String>) = h.post { if (m != found) { found = m; sync() } }
     fun setRunning(v: Boolean) = h.post { running = v; sync() }
     fun setPlaying(v: Boolean) = h.post { if (v != playing) { playing = v; sync() } }
@@ -135,7 +146,9 @@ object Engine {
         for (id in wanted) if (id !in fx && (tries[id] ?: 0) < MAX_TRIES) attach(id)
         _live.value = Live(
             running, car, via, active,
-            if (s.wholePhone) emptyList() else fx.keys.mapNotNull { all[it] }.filter { it != TEST }.distinct(),
+            if (s.wholePhone) emptyList() else
+                // A kept session may be silent now, so it isn't claimed as being shaped
+                fx.keys.filter { it !in ended || it in found }.mapNotNull { all[it] }.filter { it != TEST }.distinct(),
             if (active && !bypass && fx.isEmpty()) error else null,
             playing,
             playing && !pureTonePlaying,

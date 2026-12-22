@@ -39,6 +39,7 @@
         <package android:name="com.google.android.projection.gearhead" />
         <!-- Android Auto's "is the car connected?" answer -->
         <provider android:authorities="androidx.car.app.connection" />
+        <package android:name="com.apple.android.music" />
         <!-- Music apps, so Car Sound can show their names -->
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
