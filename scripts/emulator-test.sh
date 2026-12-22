@@ -17,6 +17,13 @@ adb logcat -c
 adb shell am instrument -w $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee out/tests.txt
 adb root >/dev/null; sleep 3; adb wait-for-device
 adb pull /sdcard/Android/data/$PKG/files out/screens && mv out/screens/*.png out/
+# On a test branch, small copies of the new screens go in the build log
+[ "$GITHUB_REF_NAME" != main ] && python3 -m pip -q install pillow --break-system-packages && python3 -c "
+from PIL import Image; import io, base64, os
+for n in ('drive-1-on', 'drive-2-trying'):
+    if os.path.exists(f'out/{n}.png'):
+        b = io.BytesIO(); Image.open(f'out/{n}.png').convert('RGB').resize((540, 1200)).save(b, 'JPEG', quality=70)
+        print('SHOT', n, base64.b64encode(b.getvalue()).decode())"
 adb logcat -d -s EQTEST CarSound AndroidRuntime > out/log.txt; cat out/log.txt
 if ! grep -q "^OK (" out/tests.txt; then
   # A small picture in the build log, for finding out what went wrong

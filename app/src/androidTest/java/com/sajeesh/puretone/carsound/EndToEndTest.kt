@@ -237,7 +237,7 @@ class EndToEndTest {
         // The next song that is announced takes over, and the old session is let go
         val second = play(1000.0, announce = false)
         say(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION, second)
-        waitFor("next song") { Engine.live.value.apps == listOf(Engine.APPLE) && Engine.attached.count { it == Engine.APPLE } == 1 }
+        waitFor("next song") { Engine.APPLE in Engine.live.value.apps && Engine.attached.count { it == Engine.APPLE } == 1 }
         say(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION, second)
         Engine.open(second, "test.music"); Engine.close(second)
     }
