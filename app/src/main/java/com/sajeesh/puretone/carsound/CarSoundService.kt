@@ -137,7 +137,7 @@ class CarSoundService : Service() {
             Engine.setSpeed(if (l.hasSpeed()) l.speed * 3.6f else null)
             lastFix = android.os.SystemClock.elapsedRealtime()
         }
-        override fun onProviderDisabled(provider: String) = Engine.setSpeed(null)
+        override fun onProviderDisabled(provider: String) { Engine.setSpeed(null) }
         override fun onProviderEnabled(provider: String) {}
         @Deprecated("Old Android only") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
     }
