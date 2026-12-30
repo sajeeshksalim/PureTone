@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -193,6 +195,7 @@ private fun curve(g: List<Float>, x: (Float) -> Float, y: (Float) -> Float) = Pa
 private fun CarTab(s: Settings) {
     val stage by AutoTune.stage.collectAsStateWithLifecycle()
     if (stage != Stage.Idle) { TuneFlow(stage); return }
+    SpeedCard(s)
     SoundCheck()
     TuneCards(s)
     Card("Balance and fader") {
@@ -305,6 +308,57 @@ private fun BluetoothCard(s: Settings) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SpeedCard(s: Settings) {
+    val c = LocalContext.current
+    val live by Engine.live.collectAsStateWithLifecycle()
+    var fine by remember { mutableStateOf(SpeedPermission.fine(c)) }
+    var always by remember { mutableStateOf(SpeedPermission.always(c)) }
+    LifecycleResumeEffect(Unit) { fine = SpeedPermission.fine(c); always = SpeedPermission.always(c); onPauseOrDispose { } }
+    val askAlways = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { always = it }
+    val askFine = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        fine = r[android.Manifest.permission.ACCESS_FINE_LOCATION] == true
+        CarSoundService.start(c)
+    }
+    Card("Speed Sound") {
+        Text(
+            "At high speed, road and wind noise hide voices and detail. Speed Sound lifts voices, deep bass and " +
+                "richness a little more the faster you drive, using the phone's GPS speed. The speed is never saved.",
+            color = Dim, fontSize = 14.sp, lineHeight = 20.sp,
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SpeedSound.NAMES.forEachIndexed { i, t ->
+                SegmentedButton(
+                    selected = s.speedMode == i, onClick = { Store.update { it.copy(speedMode = i) } },
+                    shape = SegmentedButtonDefaults.itemShape(i, SpeedSound.NAMES.size),
+                ) { Text(t) }
+            }
+        }
+        if (s.speedMode != SpeedSound.OFF) when {
+            !fine -> {
+                Text("Speed Sound needs your location to know your speed.", color = Amber, fontSize = 14.sp)
+                Button(onClick = {
+                    askFine.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                }) { Text("Allow location") }
+            }
+            !always && android.os.Build.VERSION.SDK_INT >= 29 -> {
+                Text(
+                    "To start by itself in the car without opening PureTone, choose \"Allow all the time\" on the next screen.",
+                    color = Dim, fontSize = 13.sp, lineHeight = 18.sp,
+                )
+                OutlinedButton(onClick = { askAlways.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) }) { Text("Allow all the time") }
+            }
+        }
+        val text = when {
+            s.speedMode == SpeedSound.OFF -> null
+            !live.car -> "Works while you drive with Android Auto or the car's Bluetooth."
+            live.speed == null -> "Waiting for GPS speed."
+            else -> "%.0f km/h now: voices +%.1f dB".format(live.speed, SpeedSound.voiceLift(live.road))
+        }
+        if (text != null) Text(text, color = if (live.road > 0f) Amber else Dim, fontSize = 14.sp)
     }
 }
 

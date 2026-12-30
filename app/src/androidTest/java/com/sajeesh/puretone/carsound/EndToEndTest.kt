@@ -87,7 +87,7 @@ class EndToEndTest {
     @Before fun start() {
         val a = c.getSystemService(AudioManager::class.java)
         a.setStreamVolume(AudioManager.STREAM_MUSIC, a.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
-        Store.update { Settings(streaming = false, richness = 0f) }
+        Store.update { Settings(streaming = false, richness = 0f, speedMode = SpeedSound.OFF) }
         sh("am start -W -n com.sajeesh.puretone/.MainActivity --es open car_sound")
         waitFor("service") { Engine.live.value.running }
         car(0)
@@ -149,6 +149,26 @@ class EndToEndTest {
         waitFor("any Bluetooth") { Engine.live.value.active }
         bt()
         waitFor("off when Bluetooth goes") { !Engine.live.value.active }
+    }
+
+    @Test fun speedSoundMakesVoicesClearerAtSpeed() {
+        car(2)
+        Store.choose(Store.PRESETS.last()); Store.setRichness(0f)
+        Store.update { it.copy(speedMode = SpeedSound.HIGH) }
+        play(3000.0)
+        waitFor("attached") { "test.music" in Engine.live.value.apps }
+        fun at(kmh: Float?): Double {
+            repeat(8) { Engine.setSpeed(kmh) }                    // past the smoothing
+            Thread.sleep(300)
+            return level()
+        }
+        val parked = at(null); val town = at(25f); val highway = at(120f)
+        Log.i("EQTEST", "speed sound at 3 kHz: parked=$parked 25 km/h=$town 120 km/h=$highway (${Engine.live.value.road})")
+        assertEquals(parked, town, 0.6)
+        assertTrue("voices should rise on the highway: ${highway - parked}", highway - parked in 2.5..7.5)
+        Store.update { it.copy(speedMode = SpeedSound.OFF) }
+        waitFor("off") { Engine.live.value.road == 0f }
+        assertEquals(parked, level(), 0.6)
     }
 
     @Test fun soundIsReallyShaped() {

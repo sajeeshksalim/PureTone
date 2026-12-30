@@ -21,6 +21,10 @@ data class Live(
     val playing: Boolean = false,
     /** Music is playing that isn't PureTone's own. */
     val otherPlaying: Boolean = false,
+    /** Driving speed in km/h from GPS, or null when not known. */
+    val speed: Float? = null,
+    /** How much Speed Sound is adding now, 0..1.1. */
+    val road: Float = 0f,
 )
 
 /**
@@ -45,6 +49,8 @@ object Engine {
     private val fx = HashMap<Int, DynamicsProcessing>()
     private var car = false
     private var via = ""
+    private var speed: Float? = null
+    private var road = 0f
     private var bypass = false
     private var playing = false
     private var pureTonePlaying = false
@@ -80,10 +86,22 @@ object Engine {
     fun setTest(s: Settings?) = h.post { test = s; sync(); fx.forEach { (id, e) -> push(e, id) } }
     fun setBypass(v: Boolean) = h.post { bypass = v; sync() }
 
+    /** GPS speed, smoothed a little; null when there's no fix. Re-applies only when the lift changes noticeably. */
+    fun setSpeed(kmh: Float?) = h.post {
+        speed = if (kmh == null || speed == null) kmh else speed!! * .6f + kmh * .4f
+        val a = if (car && test == null) SpeedSound.amount(speed, Store.settings.value.speedMode) else 0f
+        if (kotlin.math.abs(a - road) >= .03f || (a == 0f && road != 0f)) {
+            road = a
+            fx.forEach { (id, e) -> push(e, id) }
+        }
+        sync()
+    }
+
     fun setCar(v: Boolean, how: String = "") = h.post {
         if (v && how != via) { via = how; sync() }
         if (v != car) {
             car = v
+            if (!v) { speed = null; road = 0f }
             sync()
             fx.forEach { (id, e) -> push(e, id) }
             // Android Auto re-routes the music a moment after connecting; attach afresh then.
@@ -91,7 +109,11 @@ object Engine {
         }
     }
 
-    private val pushAll = Runnable { sync(); fx.forEach { (id, e) -> push(e, id) } }
+    private val pushAll = Runnable {
+        // A change of Speed Sound level applies at once, not at the next speed reading
+        road = if (car && test == null) SpeedSound.amount(speed, Store.settings.value.speedMode) else 0f
+        sync(); fx.forEach { (id, e) -> push(e, id) }
+    }
     fun settingsChanged() { h.removeCallbacks(pushAll); h.postDelayed(pushAll, 25) }
 
     private fun refresh() { tries.clear(); release(fx.keys.toList()); sync() }
@@ -117,6 +139,7 @@ object Engine {
             if (active && !bypass && fx.isEmpty()) error else null,
             playing,
             playing && !pureTonePlaying,
+            speed, road,
         )
         attached = fx.keys.mapNotNull { all[it] }
         val player = fx.keys.any { all[it] == PLAYER }
@@ -151,7 +174,7 @@ object Engine {
     /** PureTone's lossless files never get Streaming Enhance; with "keep own equalizer" they get only the car tuning. */
     private fun settingsFor(id: Int): Settings {
         test?.let { return it }
-        val s = Store.settings.value
+        val s = SpeedSound.apply(Store.settings.value, road)
         if ((found + known)[id] != PLAYER) return s
         return if (s.pureToneOwnEq) s.copy(gains = List(10) { 0f }, richness = 0f, streaming = false) else s.copy(streaming = false)
     }

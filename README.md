@@ -8,7 +8,7 @@ Made for: Samsung Galaxy S26 Ultra + 2026 GMC Acadia AT4 (Android Auto, wired or
   B&O, Meridian, Naim, McIntosh, Revel, Sonus faber), BE 6 inspired, Reference, Music and Driving
   families, ten bands, Richness and Streaming Enhance. Turns on by itself when Android Auto connects.
   Left/right balance, Auto Tune with the phone microphone, Speaker check, Subwoofer finder, car sound check,
-  and app themes for all of PureTone. PureTone's own songs use the Car Sound profile in the car, or keep
+  Speed Sound (voices and richness rise with GPS speed), and app themes for all of PureTone. PureTone's own songs use the Car Sound profile in the car, or keep
   PureTone's equalizer (Car Sound, Options). Nothing recorded is stored.
 - Plays **FLAC, WAV, ALAC, AIFF** (and MP3 / M4A / OGG) from your phone storage or SD card
 - **Android Auto**: browse All songs · Lossless only · Albums · Artists · Folders on the car screen

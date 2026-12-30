@@ -5,6 +5,12 @@ import android.content.*
 import android.content.pm.ServiceInfo
 import android.database.Cursor
 import android.media.AudioAttributes
+import android.annotation.SuppressLint
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.util.Log
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -98,6 +104,17 @@ class CarSoundService : Service() {
             }
         }
         scope.launch { Store.settings.collect { Engine.settingsChanged() } }
+        scope.launch {
+            combine(Engine.live.map { it.car }, Store.settings.map { it.speedMode }) { a, b -> a to b }
+                .distinctUntilChanged().collect { updateGps() }
+        }
+        // No fix for a while (tunnel, car park): stop lifting until GPS is back
+        scope.launch {
+            while (true) {
+                delay(5000)
+                if (gps && android.os.SystemClock.elapsedRealtime() - lastFix > 10000) Engine.setSpeed(null)
+            }
+        }
         // A change of Bluetooth choice can change whether we're in the car
         scope.launch { Store.settings.map { it.btMode to it.btCarName }.distinctUntilChanged().collect { askCar() } }
         scope.launch {
@@ -108,11 +125,57 @@ class CarSoundService : Service() {
     }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(1, note())
+        foreground(false)
         if (i?.action == TOGGLE) Store.update { it.copy(on = !it.on) }
         askCar()
         return START_STICKY
+    }
+
+    private var gps = false
+    private val located = object : LocationListener {
+        override fun onLocationChanged(l: Location) {
+            Engine.setSpeed(if (l.hasSpeed()) l.speed * 3.6f else null)
+            lastFix = android.os.SystemClock.elapsedRealtime()
+        }
+        override fun onProviderDisabled(provider: String) = Engine.setSpeed(null)
+        override fun onProviderEnabled(provider: String) {}
+        @Deprecated("Old Android only") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+    }
+    private var lastFix = 0L
+
+    /** Location joins the service's types only while GPS speed is wanted; Android refuses it otherwise. */
+    private fun foreground(location: Boolean) {
+        if (Build.VERSION.SDK_INT < 34) { startForeground(1, note()); return }
+        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        try {
+            startForeground(1, note(), if (location) base or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else base)
+        } catch (_: Exception) {
+            startForeground(1, note(), base)
+            throw SecurityException("location not allowed now")
+        }
+    }
+
+    /** GPS runs only in the car with Speed Sound on, once a second. */
+    private fun updateGps() {
+        val want = Engine.live.value.car && Store.settings.value.speedMode != SpeedSound.OFF && SpeedPermission.granted(this)
+        if (want == gps) return
+        val lm = getSystemService(LocationManager::class.java)
+        try {
+            if (want) {
+                foreground(true)
+                @SuppressLint("MissingPermission")
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, located, mainLooper)
+                gps = true
+            } else {
+                lm.removeUpdates(located)
+                gps = false
+                Engine.setSpeed(null)
+                foreground(false)
+            }
+        } catch (x: Exception) {
+            Log.w("CarSound", "GPS not available: ${x.message}")
+            gps = false
+        }
     }
 
     private fun askCar() {
@@ -169,6 +232,7 @@ class CarSoundService : Service() {
         getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(devices)
         Engine.setRunning(false)
         scanThread.quitSafely()
+        if (gps) getSystemService(LocationManager::class.java).removeUpdates(located)
         scope.cancel()
         super.onDestroy()
     }

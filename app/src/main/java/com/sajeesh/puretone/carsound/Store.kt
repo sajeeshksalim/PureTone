@@ -35,6 +35,8 @@ data class Settings(
     /** The car's Bluetooth, learned while Android Auto is on or chosen by hand. */
     val btCarName: String = "",
     val btCarAddress: String = "",
+    /** Speed Sound: SpeedSound.OFF, LOW, MEDIUM or HIGH. */
+    val speedMode: Int = SpeedSound.MEDIUM,
     /** Where the subwoofer was found last time. */
     val subNote: String = "",
 ) {
@@ -79,6 +81,7 @@ object Store {
             tuneStrength = prefs.getFloat("tuneStrength", 1f),
             tuneNote = prefs.getString("tuneNote", "")!!,
             subNote = prefs.getString("subNote", "")!!,
+            speedMode = prefs.getInt("speedMode", SpeedSound.MEDIUM),
             btMode = prefs.getInt("btMode", CarLink.MY_CAR),
             // Start from the car PureTone's welcome already knows, if any
             btCarName = prefs.getString("btCarName", null) ?: com.sajeesh.puretone.welcome.WelcomeStore.state.value.carName.orEmpty(),
@@ -112,6 +115,7 @@ object Store {
             .putFloat("tuneStrength", n.tuneStrength)
             .putString("tuneNote", n.tuneNote)
             .putString("subNote", n.subNote)
+            .putInt("speedMode", n.speedMode)
             .putInt("btMode", n.btMode)
             .putString("btCarName", n.btCarName)
             .putString("btCarAddress", n.btCarAddress)

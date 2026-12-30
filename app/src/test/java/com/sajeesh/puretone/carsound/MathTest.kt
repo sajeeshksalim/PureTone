@@ -93,6 +93,17 @@ class MathTest {
         assertNull(CarLink.learn(listOf(buds), mine))                        // never overwrites a known car
     }
 
+    @Test fun speedSoundGrowsWithSpeed() {
+        assertEquals(0f, SpeedSound.amount(25f, SpeedSound.HIGH), 0f)
+        assertEquals(0f, SpeedSound.amount(null, SpeedSound.HIGH), 0f)
+        assertEquals(0f, SpeedSound.amount(140f, SpeedSound.OFF), 0f)
+        assertEquals(.4f, SpeedSound.amount(120f, SpeedSound.LOW) * 2 - .6f, .01f)
+        assertTrue(SpeedSound.amount(80f, SpeedSound.MEDIUM) < SpeedSound.amount(120f, SpeedSound.MEDIUM))
+        val s = SpeedSound.apply(Settings(gains = List(10) { 11f }, richness = .9f), 1.1f)
+        assertTrue(s.gains.all { it <= 12f } && s.richness <= 1f)
+        assertEquals(3.3f, s.level, .01f)
+    }
+
     @Test fun findsOnlyMusicSessions() {
         fun l(uid: Int, st: String, u: String, id: Int) =
             "  AudioPlaybackConfiguration piid:15 deviceIds:[3] type:android.media.AudioTrack u/pid:$uid/99 state:$st " +
